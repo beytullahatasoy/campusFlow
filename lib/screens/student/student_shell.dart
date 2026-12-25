@@ -1,0 +1,234 @@
+import 'package:flutter/material.dart';
+
+import '../../data/student_data.dart';
+import '../../models/campus_event.dart';
+import '../../models/club.dart';
+import '../../theme/app_theme.dart';
+import 'club_detail_screen.dart';
+import 'club_list_screen.dart';
+import 'event_calendar_screen.dart';
+import 'event_detail_screen.dart';
+import 'event_list_screen.dart';
+import 'student_home_screen.dart';
+import 'student_profile_screen.dart';
+
+enum _StudentTab {
+  home('Ana Sayfa', Icons.home_outlined, Icons.home_rounded),
+  clubs('Topluluklar', Icons.groups_outlined, Icons.groups_rounded),
+  events(
+    'Etkinlikler',
+    Icons.local_activity_outlined,
+    Icons.local_activity_rounded,
+  ),
+  calendar('Takvim', Icons.calendar_month_outlined, Icons.calendar_month),
+  profile('Profil', Icons.person_outline, Icons.person);
+
+  const _StudentTab(this.label, this.icon, this.selectedIcon);
+  final String label;
+  final IconData icon;
+  final IconData selectedIcon;
+}
+
+class StudentShell extends StatefulWidget {
+  const StudentShell({required this.data, required this.now, super.key});
+
+  final StudentData data;
+  final DateTime now;
+
+  @override
+  State<StudentShell> createState() => _StudentShellState();
+}
+
+class _StudentShellState extends State<StudentShell> {
+  final _favorites = ValueNotifier<Set<String>>(const {});
+  _StudentTab _tab = _StudentTab.home;
+  String? _categoryShortcut;
+  int _shortcutRevision = 0;
+
+  @override
+  void dispose() {
+    _favorites.dispose();
+    super.dispose();
+  }
+
+  void _selectTab(_StudentTab tab) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _tab = tab);
+  }
+
+  void _browseEvents(String? category) {
+    setState(() {
+      _tab = _StudentTab.events;
+      _categoryShortcut = category;
+      _shortcutRevision++;
+    });
+  }
+
+  void _toggleFavorite(String id) {
+    final ids = {..._favorites.value};
+    if (!ids.remove(id)) ids.add(id);
+    _favorites.value = Set.unmodifiable(ids);
+  }
+
+  void _openEvent(CampusEvent event) {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => EventDetailScreen(
+          event: event,
+          clubName: widget.data.clubName(event.clubId),
+          favorites: _favorites,
+          onToggleFavorite: () => _toggleFavorite(event.id),
+          canPreviewParticipation:
+              event.status == EventStatus.published &&
+              event.startsAt.isAfter(widget.now),
+        ),
+      ),
+    );
+  }
+
+  void _openClub(Club club) {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => ClubDetailScreen(
+          club: club,
+          events: widget.data.events.where(
+            (event) =>
+                event.clubId == club.id &&
+                event.status == EventStatus.published,
+          ),
+          onEvent: _openEvent,
+        ),
+      ),
+    );
+  }
+
+  void _openCollection(StudentCollection collection) {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => ProfileCollectionScreen(
+          collection: collection,
+          data: widget.data,
+          favorites: _favorites,
+          onEvent: _openEvent,
+          onClub: _openClub,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final data = widget.data;
+    final now = widget.now;
+    final width = MediaQuery.sizeOf(context).width;
+
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: AppTheme.white,
+        toolbarHeight: 66,
+        titleSpacing: 0,
+        title: const _BrandHeader(),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(color: AppTheme.border, height: 1),
+        ),
+      ),
+      body: IndexedStack(
+        index: _tab.index,
+        children: [
+          StudentHomeScreen(
+            data: data,
+            now: now,
+            onEvent: _openEvent,
+            onClub: _openClub,
+            onBrowseEvents: _browseEvents,
+            onBrowseClubs: () => _selectTab(_StudentTab.clubs),
+          ),
+          ClubListScreen(clubs: data.clubs, onClub: _openClub),
+          EventListScreen(
+            data: data,
+            now: now,
+            onEvent: _openEvent,
+            categoryShortcut: _categoryShortcut,
+            shortcutRevision: _shortcutRevision,
+          ),
+          EventCalendarScreen(data: data, now: now, onEvent: _openEvent),
+          StudentProfileScreen(data: data, onCollection: _openCollection),
+        ],
+      ),
+      bottomNavigationBar: DecoratedBox(
+        decoration: const BoxDecoration(
+          color: AppTheme.white,
+          border: Border(top: BorderSide(color: AppTheme.border)),
+        ),
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: NavigationBar(
+              labelBehavior: width < 360
+                  ? NavigationDestinationLabelBehavior.onlyShowSelected
+                  : NavigationDestinationLabelBehavior.alwaysShow,
+              selectedIndex: _tab.index,
+              onDestinationSelected: (index) =>
+                  _selectTab(_StudentTab.values[index]),
+              destinations: [
+                for (final tab in _StudentTab.values)
+                  NavigationDestination(
+                    icon: Icon(tab.icon),
+                    selectedIcon: Icon(tab.selectedIcon),
+                    label: tab.label,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BrandHeader extends StatelessWidget {
+  const _BrandHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1160),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Row(
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: AppTheme.navy,
+                  borderRadius: BorderRadius.circular(AppTheme.controlRadius),
+                ),
+                child: const Padding(
+                  padding: EdgeInsets.all(8),
+                  child: Icon(
+                    Icons.school_outlined,
+                    color: AppTheme.gold,
+                    size: 23,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Flexible(
+                child: Text(
+                  'CampusFlow',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    color: AppTheme.navy,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

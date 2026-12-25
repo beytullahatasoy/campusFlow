@@ -36,6 +36,26 @@ abstract final class AppTheme {
       foregroundColor: navy,
       surfaceTintColor: Colors.transparent,
     ),
+    navigationBarTheme: NavigationBarThemeData(
+      height: 69,
+      backgroundColor: white,
+      surfaceTintColor: Colors.transparent,
+      indicatorColor: mutedGold,
+      iconTheme: WidgetStateProperty.resolveWith(
+        (states) => IconThemeData(
+          color: states.contains(WidgetState.selected) ? navy : muted,
+        ),
+      ),
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (states) => TextStyle(
+          color: states.contains(WidgetState.selected) ? navy : muted,
+          fontSize: 11,
+          fontWeight: states.contains(WidgetState.selected)
+              ? FontWeight.w800
+              : FontWeight.w500,
+        ),
+      ),
+    ),
     cardTheme: CardThemeData(
       color: white,
       margin: EdgeInsets.zero,

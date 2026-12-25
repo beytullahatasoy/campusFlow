@@ -2,20 +2,73 @@ import 'package:flutter/material.dart';
 
 import '../models/campus_event.dart';
 import '../theme/app_theme.dart';
+import '../utils/campus_date.dart';
 import 'app_card.dart';
+import 'club_card.dart';
 import 'event_artwork.dart';
+import 'event_status_label.dart';
 
 class EventCard extends StatelessWidget {
-  const EventCard({required this.event, required this.onTap, super.key});
+  const EventCard({
+    required this.event,
+    required this.clubName,
+    required this.onTap,
+    this.compact = false,
+    super.key,
+  });
 
   final CampusEvent event;
+  final String clubName;
   final VoidCallback onTap;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final date = MaterialLocalizations.of(context)
-        .formatMediumDate(event.startsAt);
+    final localizations = MaterialLocalizations.of(context);
+    final date = localizations.formatMediumDate(campusDay(event.startsAt));
+    if (compact) {
+      final time = localizations.formatTimeOfDay(
+        TimeOfDay.fromDateTime(campusTime(event.startsAt)),
+        alwaysUse24HourFormat: true,
+      );
+      return AppCard(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              ClubMark(category: event.category),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      event.title,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: AppTheme.navy,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '$date · $time · $clubName',
+                      style: const TextStyle(color: AppTheme.muted),
+                    ),
+                    if (event.status != EventStatus.published) ...[
+                      const SizedBox(height: 6),
+                      EventStatusLabel(event.status),
+                    ],
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded, color: AppTheme.navy),
+            ],
+          ),
+        ),
+      );
+    }
 
     return AppCard(
       onTap: onTap,
@@ -47,11 +100,13 @@ class EventCard extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      event.category.label,
+                      EventCategory.labelOf(event.category),
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: AppTheme.muted,
                       ),
                     ),
+                    if (event.status != EventStatus.published)
+                      EventStatusLabel(event.status),
                   ],
                 ),
                 const SizedBox(height: 14),
@@ -64,7 +119,7 @@ class EventCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 5),
                 Text(
-                  event.club,
+                  clubName,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: AppTheme.muted,
                   ),
