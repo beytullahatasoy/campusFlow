@@ -1,32 +1,32 @@
 import 'package:flutter/material.dart';
 
-import '../models/campus_event.dart';
 import '../theme/app_theme.dart';
 
 class EventArtwork extends StatelessWidget {
   const EventArtwork(this.category, {this.height = 132, super.key});
 
-  final EventCategory category;
+  final String category;
   final double height;
 
   @override
   Widget build(BuildContext context) {
     final (background, foreground, icon) = switch (category) {
-      EventCategory.technology => (
+      'technology' => (
         const Color(0xFFE8ECFA),
         AppTheme.navy,
         Icons.terminal_rounded,
       ),
-      EventCategory.arts => (
+      'arts' => (
         const Color(0xFFF7E4E3),
         AppTheme.red,
         Icons.photo_camera_outlined,
       ),
-      EventCategory.sports => (
+      'sports' => (
         AppTheme.mutedGold,
         const Color(0xFF674719),
         Icons.sports_volleyball_outlined,
       ),
+      _ => (AppTheme.mutedGold, AppTheme.navy, Icons.school_outlined),
     };
 
     return ExcludeSemantics(

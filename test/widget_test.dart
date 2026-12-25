@@ -2,14 +2,23 @@ import 'package:campus_flow/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+final _now = DateTime.utc(2027, 3, 11, 12);
+
+Future<void> _openTab(WidgetTester tester, int index) async {
+  await tester.tap(find.byType(NavigationDestination).at(index));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets(
     'filters events and keeps selection after returning from detail',
     (tester) async {
-      await tester.pumpWidget(const CampusFlowApp());
+      await tester.pumpWidget(CampusFlowApp(now: _now));
       await tester.pumpAndSettle();
 
       expect(find.text('CampusFlow'), findsOneWidget);
+      expect(find.text('Kampüsü keşfet'), findsOneWidget);
+      await _openTab(tester, 2);
       expect(find.text('Flutter ile İlk Uygulaman'), findsOneWidget);
       expect(find.text('Kampüs Fotoğraf Yürüyüşü'), findsOneWidget);
 
@@ -29,13 +38,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Kampüs Fotoğraf Yürüyüşü'), findsOneWidget);
       expect(find.text('Flutter ile İlk Uygulaman'), findsNothing);
+      await _openTab(tester, 1);
+      await _openTab(tester, 2);
+      expect(find.text('Flutter ile İlk Uygulaman'), findsNothing);
     },
   );
 
   testWidgets('rejects a blank form and returns after local validation', (
     tester,
   ) async {
-    await tester.pumpWidget(const CampusFlowApp());
+    await tester.pumpWidget(CampusFlowApp(now: _now));
     await tester.pumpAndSettle();
 
     final event = find.text('Flutter ile İlk Uygulaman');
@@ -72,12 +84,118 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-    await tester.pumpWidget(const CampusFlowApp());
+    await tester.pumpWidget(CampusFlowApp(now: _now));
     await tester.pumpAndSettle();
+    await _openTab(tester, 2);
     await tester.ensureVisible(find.text('Bahar Voleybol Buluşması'));
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
     expect(find.text('Bahar Voleybol Buluşması').hitTestable(), findsOneWidget);
+    await _openTab(tester, 3);
+    expect(tester.takeException(), isNull);
+    await _openTab(tester, 4);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('opens a club from search and lists only its published events', (
+    tester,
+  ) async {
+    await tester.pumpWidget(CampusFlowApp(now: _now));
+    await tester.pumpAndSettle();
+    await _openTab(tester, 1);
+
+    await tester.enterText(find.byType(TextField), 'eşleşme yok');
+    await tester.pumpAndSettle();
+    expect(find.text('Aramana uygun topluluk bulunamadı.'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'FOTOĞRAFÇILIK');
+    await tester.pumpAndSettle();
+    final club = find.text('Fotoğrafçılık Topluluğu');
+    await tester.ensureVisible(club);
+    await tester.tap(club);
+    await tester.pumpAndSettle();
+    expect(find.text('Topluluk detayı'), findsOneWidget);
+    expect(find.text('Kampüs Fotoğraf Yürüyüşü'), findsOneWidget);
+    expect(find.text('Kampüsten Kareler Sergisi'), findsNothing);
+    expect(find.text('Bahar Voleybol Buluşması'), findsNothing);
+  });
+
+  testWidgets('shows and removes a local favorite from the profile', (
+    tester,
+  ) async {
+    await tester.pumpWidget(CampusFlowApp(now: _now));
+    await tester.pumpAndSettle();
+    final card = find.text('Flutter ile İlk Uygulaman');
+    await tester.ensureVisible(card);
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Favorilere ekle'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Favorilerden çıkar'), findsOneWidget);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await _openTab(tester, 4);
+    final favorites = find.text('Favorilerim');
+    await tester.ensureVisible(favorites);
+    await tester.tap(favorites);
+    await tester.pumpAndSettle();
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Favorilerden çıkar'));
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Bir etkinliğin detayından favorilerine ekleyebilirsin.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('filters calendar days and keeps the selected view across tabs', (
+    tester,
+  ) async {
+    await tester.pumpWidget(CampusFlowApp(now: _now));
+    await tester.pumpAndSettle();
+    await _openTab(tester, 3);
+    expect(find.text('Flutter ile İlk Uygulaman'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Hafta'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilterChip, 'Katılımlarım'));
+    await tester.pumpAndSettle();
+    expect(find.text('Flutter ile İlk Uygulaman'), findsOneWidget);
+    await tester.tap(find.text('Bugün'));
+    await tester.pumpAndSettle();
+    expect(find.text('Bu gün için örnek katılımın yok.'), findsOneWidget);
+
+    await _openTab(tester, 0);
+    await _openTab(tester, 3);
+    expect(
+      find.widgetWithText(ChoiceChip, 'Hafta').evaluate().single.widget,
+      isA<ChoiceChip>().having((chip) => chip.selected, 'selected', isTrue),
+    );
+    expect(find.text('Bu gün için örnek katılımın yok.'), findsOneWidget);
+  });
+
+  testWidgets('opens an event category from home and shows archive status', (
+    tester,
+  ) async {
+    await tester.pumpWidget(CampusFlowApp(now: _now));
+    await tester.pumpAndSettle();
+    final category = find.widgetWithText(ActionChip, 'Spor');
+    await tester.ensureVisible(category);
+    await tester.tap(category);
+    await tester.pumpAndSettle();
+    expect(find.text('Bahar Voleybol Buluşması'), findsOneWidget);
+    expect(find.text('Flutter ile İlk Uygulaman'), findsNothing);
+
+    await tester.tap(find.widgetWithText(FilterChip, 'Geçmiş ve iptal'));
+    await tester.pumpAndSettle();
+    final cancelled = find.text('Açık Hava Antrenmanı');
+    await tester.ensureVisible(cancelled);
+    await tester.tap(cancelled);
+    await tester.pumpAndSettle();
+    expect(find.text('İptal edildi'), findsOneWidget);
+    expect(find.text('Örnek katılım formu'), findsNothing);
   });
 }

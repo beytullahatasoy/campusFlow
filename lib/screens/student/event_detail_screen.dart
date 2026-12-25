@@ -2,15 +2,28 @@ import 'package:flutter/material.dart';
 
 import '../../models/campus_event.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/campus_date.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/event_artwork.dart';
+import '../../widgets/event_status_label.dart';
 import 'participation_form_screen.dart';
 
 class EventDetailScreen extends StatelessWidget {
-  const EventDetailScreen({required this.event, super.key});
+  const EventDetailScreen({
+    required this.event,
+    required this.clubName,
+    required this.favorites,
+    required this.onToggleFavorite,
+    required this.canPreviewParticipation,
+    super.key,
+  });
 
   final CampusEvent event;
+  final String clubName;
+  final ValueNotifier<Set<String>> favorites;
+  final VoidCallback onToggleFavorite;
+  final bool canPreviewParticipation;
 
   Future<void> _openForm(BuildContext context) async {
     final validated = await Navigator.of(context).push<bool>(
@@ -29,14 +42,37 @@ class EventDetailScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final localizations = MaterialLocalizations.of(context);
-    final date = localizations.formatFullDate(event.startsAt);
-    final time = localizations.formatTimeOfDay(
-      TimeOfDay.fromDateTime(event.startsAt),
+    final date = localizations.formatFullDate(campusDay(event.startsAt));
+    String time(DateTime instant) => localizations.formatTimeOfDay(
+      TimeOfDay.fromDateTime(campusTime(instant)),
       alwaysUse24HourFormat: true,
     );
+    final range = eventStartsOn(event.endsAt, campusDay(event.startsAt))
+        ? '$date · ${time(event.startsAt)}–${time(event.endsAt)}'
+        : '$date · ${time(event.startsAt)} – '
+              '${localizations.formatFullDate(campusDay(event.endsAt))} · ${time(event.endsAt)}';
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Etkinlik detayı')),
+      appBar: AppBar(
+        title: const Text('Etkinlik detayı'),
+        actions: [
+          ValueListenableBuilder<Set<String>>(
+            valueListenable: favorites,
+            builder: (context, ids, child) {
+              final saved = ids.contains(event.id);
+              return IconButton(
+                tooltip: saved ? 'Favorilerden çıkar' : 'Favorilere ekle',
+                onPressed: onToggleFavorite,
+                icon: Icon(
+                  saved ? Icons.bookmark : Icons.bookmark_border,
+                  color: AppTheme.navy,
+                ),
+              );
+            },
+          ),
+          const SizedBox(width: 12),
+        ],
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
@@ -54,7 +90,7 @@ class EventDetailScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            event.category.label,
+                            EventCategory.labelOf(event.category),
                             style: const TextStyle(
                               color: AppTheme.red,
                               fontWeight: FontWeight.w700,
@@ -69,27 +105,39 @@ class EventDetailScreen extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 6),
-                          Text(event.club, style: theme.textTheme.bodyLarge),
+                          Text(clubName, style: theme.textTheme.bodyLarge),
+                          const SizedBox(height: 14),
+                          EventStatusLabel(event.status),
                           const SizedBox(height: 24),
                           _DetailRow(
                             icon: Icons.calendar_today_outlined,
-                            label: '$date · $time',
+                            label: range,
                           ),
                           const SizedBox(height: 12),
                           _DetailRow(
-                            icon: Icons.place_outlined,
-                            label: event.venue,
+                            icon: event.type == EventType.online
+                                ? Icons.videocam_outlined
+                                : Icons.place_outlined,
+                            label: event.type == EventType.online
+                                ? '${event.type.label} · Örnek bağlantı: ${event.venue}'
+                                : '${event.type.label} · ${event.venue}',
                           ),
+                          if (event.speaker case final speaker?) ...[
+                            const SizedBox(height: 12),
+                            _DetailRow(icon: Icons.mic_none, label: speaker),
+                          ],
                           const SizedBox(height: 24),
                           Text(
                             event.description,
                             style: theme.textTheme.bodyLarge,
                           ),
-                          const SizedBox(height: 24),
-                          AppButton(
-                            label: 'Örnek katılım formu',
-                            onPressed: () => _openForm(context),
-                          ),
+                          if (canPreviewParticipation) ...[
+                            const SizedBox(height: 24),
+                            AppButton(
+                              label: 'Örnek katılım formu',
+                              onPressed: () => _openForm(context),
+                            ),
+                          ],
                         ],
                       ),
                     ),
