@@ -1,0 +1,81 @@
+rules_version = '2';
+
+// Güvenlik burada sağlanır. Flutter'da bir düğmeyi gizlemek güvenlik değildir;
+// kötü niyetli biri veritabanına uygulama olmadan da istek gönderebilir.
+// Burada izin verilmeyen her şey reddedilir (varsayılan kapalı).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Oturum açmış ve e-postasını doğrulamış kullanıcı.
+    function isVerified() {
+      return request.auth != null
+        && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isText(value, min, max) {
+      return value is string
+        && value.trim().size() >= min
+        && value.size() <= max;
+    }
+
+    // Kurallarda döngü yoktur; liste elemanları tek tek denetlenir.
+    function isShortItem(list, i) {
+      return i >= list.size() || isText(list[i], 1, 40);
+    }
+
+    function isInterestList(list) {
+      return list is list
+        && list.size() <= 10
+        && isShortItem(list, 0) && isShortItem(list, 1)
+        && isShortItem(list, 2) && isShortItem(list, 3)
+        && isShortItem(list, 4) && isShortItem(list, 5)
+        && isShortItem(list, 6) && isShortItem(list, 7)
+        && isShortItem(list, 8) && isShortItem(list, 9);
+    }
+
+    // Yazılmak istenen profil belgesinin tamamı geçerli mi?
+    // hasOnly: listede olmayan alan (ör. "isAdmin") eklenemez.
+    function isValidProfile() {
+      let data = request.resource.data;
+      let fields = ['displayName', 'email', 'university', 'department',
+                    'year', 'interests', 'createdAt', 'updatedAt'];
+      return data.keys().hasAll(fields)
+        && data.keys().hasOnly(fields)
+        && isText(data.displayName, 2, 80)
+        && data.email == request.auth.token.email
+        && data.university == 'Kütahya Dumlupınar Üniversitesi'
+        && isText(data.department, 2, 100)
+        && data.year is int && data.year >= 0 && data.year <= 6
+        && isInterestList(data.interests)
+        // Sunucu saati: istemci tarih uyduramaz.
+        && data.updatedAt == request.time;
+    }
+
+    match /users/{userId} {
+      // Yalnızca tek belge okuma (get). Kullanıcılar listelenemez.
+      allow get: if isOwner(userId);
+
+      allow create: if isOwner(userId)
+        && isValidProfile()
+        && request.resource.data.createdAt == request.time;
+
+      // Oluşturulma tarihi değiştirilemez. Elle eklenmiş, tarihi olmayan bir
+      // belge bir kez sunucu saatiyle tamamlanabilir.
+      allow update: if isOwner(userId)
+        && isValidProfile()
+        && (resource.data.get('createdAt', null) is timestamp
+          ? request.resource.data.createdAt == resource.data.createdAt
+          : request.resource.data.createdAt == request.time);
+
+      // delete izni yok.
+    }
+
+    // Diğer koleksiyonlar (clubs, events, ...) henüz geliştirilmedi ve kapalı.
+    // Yönetici yetkisi ileride clubs/{id}.adminUids listesiyle verilecek;
+    // bu liste yalnızca Firebase Console'dan yazılacak.
+  }
+}
