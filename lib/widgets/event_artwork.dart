@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_theme.dart';
+import '../theme/category_style.dart';
 
 class EventArtwork extends StatelessWidget {
   const EventArtwork(this.category, {this.height = 132, super.key});
@@ -10,24 +10,8 @@ class EventArtwork extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (background, foreground, icon) = switch (category) {
-      'technology' => (
-        const Color(0xFFE8ECFA),
-        AppTheme.navy,
-        Icons.terminal_rounded,
-      ),
-      'arts' => (
-        const Color(0xFFF7E4E3),
-        AppTheme.red,
-        Icons.photo_camera_outlined,
-      ),
-      'sports' => (
-        AppTheme.mutedGold,
-        const Color(0xFF674719),
-        Icons.sports_volleyball_outlined,
-      ),
-      _ => (AppTheme.mutedGold, AppTheme.navy, Icons.school_outlined),
-    };
+    final style = categoryStyle(category);
+    final foreground = style.ink;
 
     return ExcludeSemantics(
       child: SizedBox(
@@ -35,7 +19,7 @@ class EventArtwork extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            ColoredBox(color: background),
+            ColoredBox(color: style.background),
             Positioned(
               right: -36,
               top: -76,
@@ -71,7 +55,7 @@ class EventArtwork extends StatelessWidget {
                   color: Colors.white.withValues(alpha: 0.65),
                   borderRadius: BorderRadius.circular(22),
                 ),
-                child: Icon(icon, color: foreground, size: 36),
+                child: Icon(style.icon, color: foreground, size: 36),
               ),
             ),
           ],

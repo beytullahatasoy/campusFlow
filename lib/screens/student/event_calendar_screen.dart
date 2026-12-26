@@ -41,9 +41,12 @@ class _EventCalendarScreenState extends State<EventCalendarScreen> {
     _selected = _today;
     for (final event in widget.data.events) {
       if (event.status == EventStatus.published &&
-          event.startsAt.isAfter(widget.now) &&
+          !event.hasEnded(widget.now) &&
           !campusDay(event.startsAt).isAfter(_lastDate)) {
-        _selected = campusDay(event.startsAt);
+        // Devam eden etkinlikte bugünü, gelecektekinde başlangıç gününü seç.
+        _selected = event.isOngoing(widget.now)
+            ? _today
+            : campusDay(event.startsAt);
         break;
       }
     }
@@ -146,6 +149,7 @@ class _EventCalendarScreenState extends State<EventCalendarScreen> {
                     child: EventCard(
                       event: event,
                       clubName: widget.data.clubName(event.clubId),
+                      now: widget.now,
                       compact: true,
                       onTap: () => widget.onEvent(event),
                     ),

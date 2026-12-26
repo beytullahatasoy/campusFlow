@@ -133,6 +133,7 @@ class ProfileCollectionScreen extends StatelessWidget {
   const ProfileCollectionScreen({
     required this.collection,
     required this.data,
+    required this.now,
     required this.favorites,
     required this.onEvent,
     required this.onClub,
@@ -141,6 +142,7 @@ class ProfileCollectionScreen extends StatelessWidget {
 
   final StudentCollection collection;
   final StudentData data;
+  final DateTime now;
   final ValueNotifier<Set<String>> favorites;
   final ValueChanged<CampusEvent> onEvent;
   final ValueChanged<Club> onClub;
@@ -184,6 +186,7 @@ class ProfileCollectionScreen extends StatelessWidget {
           (event) => EventCard(
             event: event,
             clubName: data.clubName(event.clubId),
+            now: now,
             compact: true,
             onTap: () => onEvent(event),
           ),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../data/student_data.dart';
@@ -30,10 +32,16 @@ enum _StudentTab {
 }
 
 class StudentShell extends StatefulWidget {
-  const StudentShell({required this.data, required this.now, super.key});
+  const StudentShell({
+    required this.data,
+    this.clock = DateTime.now,
+    super.key,
+  });
 
   final StudentData data;
-  final DateTime now;
+
+  // Şu anki zamanı veren fonksiyon. Testlerde sabit bir saat verilebilir.
+  final DateTime Function() clock;
 
   @override
   State<StudentShell> createState() => _StudentShellState();
@@ -45,18 +53,39 @@ class _StudentShellState extends State<StudentShell> {
   String? _categoryShortcut;
   int _shortcutRevision = 0;
 
+  // Saat bir kez okunup saklanmaz; aralıklarla yenilenir. Değer değişince
+  // onu dinleyen ekranlar kendini yeniden çizer.
+  late final _now = ValueNotifier<DateTime>(widget.clock());
+  late final Timer _timer;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) => _refreshTime());
+    // Uygulama arka plandan dönünce saati hemen güncelle.
+    _lifecycle = AppLifecycleListener(onResume: _refreshTime);
+  }
+
+  void _refreshTime() => _now.value = widget.clock();
+
   @override
   void dispose() {
+    _timer.cancel();
+    _lifecycle.dispose();
+    _now.dispose();
     _favorites.dispose();
     super.dispose();
   }
 
   void _selectTab(_StudentTab tab) {
     FocusManager.instance.primaryFocus?.unfocus();
+    _refreshTime();
     setState(() => _tab = tab);
   }
 
   void _browseEvents(String? category) {
+    _refreshTime();
     setState(() {
       _tab = _StudentTab.events;
       _categoryShortcut = category;
@@ -71,6 +100,7 @@ class _StudentShellState extends State<StudentShell> {
   }
 
   void _openEvent(CampusEvent event) {
+    _refreshTime();
     Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => EventDetailScreen(
@@ -78,9 +108,8 @@ class _StudentShellState extends State<StudentShell> {
           clubName: widget.data.clubName(event.clubId),
           favorites: _favorites,
           onToggleFavorite: () => _toggleFavorite(event.id),
-          canPreviewParticipation:
-              event.status == EventStatus.published &&
-              event.startsAt.isAfter(widget.now),
+          now: _now,
+          participantName: widget.data.profile.displayName,
         ),
       ),
     );
@@ -89,14 +118,18 @@ class _StudentShellState extends State<StudentShell> {
   void _openClub(Club club) {
     Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) => ClubDetailScreen(
-          club: club,
-          events: widget.data.events.where(
-            (event) =>
-                event.clubId == club.id &&
-                event.status == EventStatus.published,
+        builder: (_) => ValueListenableBuilder<DateTime>(
+          valueListenable: _now,
+          builder: (context, now, _) => ClubDetailScreen(
+            club: club,
+            events: widget.data.events.where(
+              (event) =>
+                  event.clubId == club.id &&
+                  event.status == EventStatus.published,
+            ),
+            now: now,
+            onEvent: _openEvent,
           ),
-          onEvent: _openEvent,
         ),
       ),
     );
@@ -105,12 +138,16 @@ class _StudentShellState extends State<StudentShell> {
   void _openCollection(StudentCollection collection) {
     Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) => ProfileCollectionScreen(
-          collection: collection,
-          data: widget.data,
-          favorites: _favorites,
-          onEvent: _openEvent,
-          onClub: _openClub,
+        builder: (_) => ValueListenableBuilder<DateTime>(
+          valueListenable: _now,
+          builder: (context, now, _) => ProfileCollectionScreen(
+            collection: collection,
+            data: widget.data,
+            now: now,
+            favorites: _favorites,
+            onEvent: _openEvent,
+            onClub: _openClub,
+          ),
         ),
       ),
     );
@@ -119,7 +156,6 @@ class _StudentShellState extends State<StudentShell> {
   @override
   Widget build(BuildContext context) {
     final data = widget.data;
-    final now = widget.now;
     final width = MediaQuery.sizeOf(context).width;
 
     return Scaffold(
@@ -133,28 +169,31 @@ class _StudentShellState extends State<StudentShell> {
           child: Divider(color: AppTheme.border, height: 1),
         ),
       ),
-      body: IndexedStack(
-        index: _tab.index,
-        children: [
-          StudentHomeScreen(
-            data: data,
-            now: now,
-            onEvent: _openEvent,
-            onClub: _openClub,
-            onBrowseEvents: _browseEvents,
-            onBrowseClubs: () => _selectTab(_StudentTab.clubs),
-          ),
-          ClubListScreen(clubs: data.clubs, onClub: _openClub),
-          EventListScreen(
-            data: data,
-            now: now,
-            onEvent: _openEvent,
-            categoryShortcut: _categoryShortcut,
-            shortcutRevision: _shortcutRevision,
-          ),
-          EventCalendarScreen(data: data, now: now, onEvent: _openEvent),
-          StudentProfileScreen(data: data, onCollection: _openCollection),
-        ],
+      body: ValueListenableBuilder<DateTime>(
+        valueListenable: _now,
+        builder: (context, now, _) => IndexedStack(
+          index: _tab.index,
+          children: [
+            StudentHomeScreen(
+              data: data,
+              now: now,
+              onEvent: _openEvent,
+              onClub: _openClub,
+              onBrowseEvents: _browseEvents,
+              onBrowseClubs: () => _selectTab(_StudentTab.clubs),
+            ),
+            ClubListScreen(clubs: data.clubs, onClub: _openClub),
+            EventListScreen(
+              data: data,
+              now: now,
+              onEvent: _openEvent,
+              categoryShortcut: _categoryShortcut,
+              shortcutRevision: _shortcutRevision,
+            ),
+            EventCalendarScreen(data: data, now: now, onEvent: _openEvent),
+            StudentProfileScreen(data: data, onCollection: _openCollection),
+          ],
+        ),
       ),
       bottomNavigationBar: DecoratedBox(
         decoration: const BoxDecoration(

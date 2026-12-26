@@ -67,18 +67,17 @@ class _EventListScreenState extends State<EventListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final query = turkishSearchKey(_search.text);
     final day = _day;
     final allEvents = widget.data.events;
     final events = allEvents.where((event) {
-      final isArchived =
-          event.status == EventStatus.cancelled ||
-          event.status == EventStatus.completed ||
-          event.endsAt.isBefore(widget.now);
-      return isArchived == _archive &&
+      return event.isArchived(widget.now) == _archive &&
           (_category == null || _category == event.category) &&
           (day == null || eventOccursOn(event.startsAt, event.endsAt, day)) &&
-          turkishSearchKey(event.title).contains(query);
+          matchesSearch(_search.text, [
+            event.title,
+            widget.data.clubName(event.clubId),
+            event.description,
+          ]);
     }).toList();
     final ordered = _archive ? events.reversed : events;
 
@@ -92,7 +91,7 @@ class _EventListScreenState extends State<EventListScreen> {
             controller: _search,
             onChanged: (_) => setState(() {}),
             decoration: const InputDecoration(
-              labelText: 'Etkinlik adıyla ara',
+              labelText: 'Etkinlik veya topluluk ara',
               prefixIcon: Icon(Icons.search),
             ),
           ),
@@ -150,6 +149,7 @@ class _EventListScreenState extends State<EventListScreen> {
                         child: EventCard(
                           event: event,
                           clubName: widget.data.clubName(event.clubId),
+                          now: widget.now,
                           onTap: () => widget.onEvent(event),
                         ),
                       ),

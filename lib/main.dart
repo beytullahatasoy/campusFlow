@@ -9,9 +9,9 @@ import 'theme/app_theme.dart';
 void main() => runApp(const CampusFlowApp());
 
 class CampusFlowApp extends StatefulWidget {
-  const CampusFlowApp({this.now, this.studentData, super.key});
+  const CampusFlowApp({this.clock = DateTime.now, this.studentData, super.key});
 
-  final DateTime? now;
+  final DateTime Function() clock;
   final StudentData? studentData;
 
   @override
@@ -19,8 +19,7 @@ class CampusFlowApp extends StatefulWidget {
 }
 
 class _CampusFlowAppState extends State<CampusFlowApp> {
-  late final _startupTime = DateTime.now();
-  late final _sampleData = sampleStudentData(widget.now ?? _startupTime);
+  late final _sampleData = sampleStudentData(widget.clock());
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +32,7 @@ class _CampusFlowAppState extends State<CampusFlowApp> {
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       home: StudentShell(
         data: widget.studentData ?? _sampleData,
-        now: widget.now ?? _startupTime,
+        clock: widget.clock,
       ),
     );
   }

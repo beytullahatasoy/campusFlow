@@ -12,6 +12,7 @@ class EventCard extends StatelessWidget {
   const EventCard({
     required this.event,
     required this.clubName,
+    required this.now,
     required this.onTap,
     this.compact = false,
     super.key,
@@ -19,12 +20,15 @@ class EventCard extends StatelessWidget {
 
   final CampusEvent event;
   final String clubName;
+  final DateTime now;
   final VoidCallback onTap;
   final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // "Yayında" etiketi yalnızca henüz başlamamış etkinlikte gizlenir.
+    final showStatus = !event.acceptsParticipation(now);
     final localizations = MaterialLocalizations.of(context);
     final date = localizations.formatMediumDate(campusDay(event.startsAt));
     if (compact) {
@@ -56,9 +60,9 @@ class EventCard extends StatelessWidget {
                       '$date · $time · $clubName',
                       style: const TextStyle(color: AppTheme.muted),
                     ),
-                    if (event.status != EventStatus.published) ...[
+                    if (showStatus) ...[
                       const SizedBox(height: 6),
-                      EventStatusLabel(event.status),
+                      EventStatusLabel(event: event, now: now),
                     ],
                   ],
                 ),
@@ -105,8 +109,7 @@ class EventCard extends StatelessWidget {
                         color: AppTheme.muted,
                       ),
                     ),
-                    if (event.status != EventStatus.published)
-                      EventStatusLabel(event.status),
+                    if (showStatus) EventStatusLabel(event: event, now: now),
                   ],
                 ),
                 const SizedBox(height: 14),

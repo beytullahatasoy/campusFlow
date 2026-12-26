@@ -13,12 +13,14 @@ class ClubDetailScreen extends StatelessWidget {
   const ClubDetailScreen({
     required this.club,
     required this.events,
+    required this.now,
     required this.onEvent,
     super.key,
   });
 
   final Club club;
   final Iterable<CampusEvent> events;
+  final DateTime now;
   final ValueChanged<CampusEvent> onEvent;
 
   @override
@@ -82,6 +84,7 @@ class ClubDetailScreen extends StatelessWidget {
                   child: EventCard(
                     event: event,
                     clubName: club.name,
+                    now: now,
                     compact: true,
                     onTap: () => onEvent(event),
                   ),

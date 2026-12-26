@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/campus_event.dart';
 import '../models/club.dart';
 import '../theme/app_theme.dart';
+import '../theme/category_style.dart';
 import 'app_card.dart';
 
 class ClubCard extends StatelessWidget {
@@ -71,33 +72,16 @@ class ClubMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (icon, ink, background) = switch (category) {
-      'technology' => (
-        Icons.terminal_rounded,
-        AppTheme.navy,
-        const Color(0xFFE8ECFA),
-      ),
-      'arts' => (
-        Icons.photo_camera_outlined,
-        AppTheme.red,
-        const Color(0xFFF7E4E3),
-      ),
-      'sports' => (
-        Icons.sports_volleyball_outlined,
-        const Color(0xFF674719),
-        AppTheme.mutedGold,
-      ),
-      _ => (Icons.groups_outlined, AppTheme.navy, AppTheme.mutedGold),
-    };
+    final style = categoryStyle(category);
     return ExcludeSemantics(
       child: Container(
         width: size,
         height: size,
         decoration: BoxDecoration(
-          color: background,
+          color: style.background,
           borderRadius: BorderRadius.circular(AppTheme.controlRadius),
         ),
-        child: Icon(icon, color: ink, size: size * .49),
+        child: Icon(style.icon, color: style.ink, size: size * .49),
       ),
     );
   }

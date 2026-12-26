@@ -15,7 +15,8 @@ class EventDetailScreen extends StatelessWidget {
     required this.clubName,
     required this.favorites,
     required this.onToggleFavorite,
-    required this.canPreviewParticipation,
+    required this.now,
+    this.participantName,
     super.key,
   });
 
@@ -23,17 +24,27 @@ class EventDetailScreen extends StatelessWidget {
   final String clubName;
   final ValueNotifier<Set<String>> favorites;
   final VoidCallback onToggleFavorite;
-  final bool canPreviewParticipation;
+  final ValueNotifier<DateTime> now;
+  final String? participantName;
 
   Future<void> _openForm(BuildContext context) async {
     final validated = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => ParticipationFormScreen(event: event)),
+      MaterialPageRoute(
+        builder: (_) =>
+            ParticipationFormScreen(event: event, initialName: participantName),
+      ),
     );
     if (!context.mounted || validated != true) return;
 
+    // Form açıkken etkinlik başlamış olabilir.
+    final open = event.acceptsParticipation(now.value);
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Örnek form doğrulandı. Bilgiler gönderilmedi.'),
+      SnackBar(
+        content: Text(
+          open
+              ? 'Örnek form doğrulandı. Bilgiler gönderilmedi.'
+              : 'Etkinlik başladığı için katılım alınmıyor.',
+        ),
       ),
     );
   }
@@ -107,7 +118,11 @@ class EventDetailScreen extends StatelessWidget {
                           const SizedBox(height: 6),
                           Text(clubName, style: theme.textTheme.bodyLarge),
                           const SizedBox(height: 14),
-                          EventStatusLabel(event.status),
+                          ValueListenableBuilder<DateTime>(
+                            valueListenable: now,
+                            builder: (context, time, _) =>
+                                EventStatusLabel(event: event, now: time),
+                          ),
                           const SizedBox(height: 24),
                           _DetailRow(
                             icon: Icons.calendar_today_outlined,
@@ -131,13 +146,24 @@ class EventDetailScreen extends StatelessWidget {
                             event.description,
                             style: theme.textTheme.bodyLarge,
                           ),
-                          if (canPreviewParticipation) ...[
-                            const SizedBox(height: 24),
-                            AppButton(
-                              label: 'Örnek katılım formu',
-                              onPressed: () => _openForm(context),
-                            ),
-                          ],
+                          ValueListenableBuilder<DateTime>(
+                            valueListenable: now,
+                            builder: (context, time, _) {
+                              if (!event.acceptsParticipation(time)) {
+                                return const SizedBox.shrink();
+                              }
+                              return Padding(
+                                padding: const EdgeInsets.only(top: 24),
+                                child: SizedBox(
+                                  width: double.infinity,
+                                  child: AppButton(
+                                    label: 'Örnek katılım formu',
+                                    onPressed: () => _openForm(context),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
                         ],
                       ),
                     ),

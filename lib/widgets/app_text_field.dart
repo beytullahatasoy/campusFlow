@@ -1,17 +1,46 @@
 import 'package:flutter/material.dart';
 
 class AppTextField extends StatelessWidget {
-  const AppTextField({required this.label, required this.validator, super.key});
+  const AppTextField({
+    required this.label,
+    required this.validator,
+    this.controller,
+    this.keyboardType,
+    this.textCapitalization = TextCapitalization.words,
+    this.textInputAction = TextInputAction.done,
+    this.autofillHints,
+    this.helperText,
+    this.enabled = true,
+    this.onSubmitted,
+    super.key,
+  });
 
   final String label;
   final FormFieldValidator<String> validator;
+  final TextEditingController? controller;
+  final TextInputType? keyboardType;
+  final TextCapitalization textCapitalization;
+  final TextInputAction textInputAction;
+  final Iterable<String>? autofillHints;
+  final String? helperText;
+  final bool enabled;
+  final ValueChanged<String>? onSubmitted;
 
   @override
   Widget build(BuildContext context) {
     return TextFormField(
-      decoration: InputDecoration(labelText: label),
-      textCapitalization: TextCapitalization.words,
-      textInputAction: TextInputAction.done,
+      controller: controller,
+      enabled: enabled,
+      keyboardType: keyboardType,
+      decoration: InputDecoration(
+        labelText: label,
+        helperText: helperText,
+        helperMaxLines: 2,
+      ),
+      textCapitalization: textCapitalization,
+      textInputAction: textInputAction,
+      autofillHints: autofillHints,
+      onFieldSubmitted: onSubmitted,
       validator: validator,
     );
   }

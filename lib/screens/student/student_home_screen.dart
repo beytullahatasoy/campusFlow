@@ -29,11 +29,11 @@ class StudentHomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Devam eden etkinlikler de bitene kadar ana sayfada kalır.
     final upcoming = data.events
         .where(
           (event) =>
-              event.status == EventStatus.published &&
-              event.startsAt.isAfter(now),
+              event.status == EventStatus.published && !event.hasEnded(now),
         )
         .toList();
     final featured = upcoming.take(2).toList();
@@ -79,6 +79,7 @@ class StudentHomeScreen extends StatelessWidget {
                         child: EventCard(
                           event: event,
                           clubName: data.clubName(event.clubId),
+                          now: now,
                           onTap: () => onEvent(event),
                           compact: true,
                         ),

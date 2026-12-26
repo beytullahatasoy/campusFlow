@@ -4,12 +4,18 @@ import '../../models/campus_event.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_card.dart';
+import '../../utils/validators.dart';
 import '../../widgets/app_text_field.dart';
 
 class ParticipationFormScreen extends StatefulWidget {
-  const ParticipationFormScreen({required this.event, super.key});
+  const ParticipationFormScreen({
+    required this.event,
+    this.initialName,
+    super.key,
+  });
 
   final CampusEvent event;
+  final String? initialName;
 
   @override
   State<ParticipationFormScreen> createState() =>
@@ -18,6 +24,13 @@ class ParticipationFormScreen extends StatefulWidget {
 
 class _ParticipationFormScreenState extends State<ParticipationFormScreen> {
   final _formKey = GlobalKey<FormState>();
+  late final _name = TextEditingController(text: widget.initialName);
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
 
   void _validate() {
     if (_formKey.currentState!.validate()) {
@@ -56,12 +69,8 @@ class _ParticipationFormScreenState extends State<ParticipationFormScreen> {
                         const SizedBox(height: 24),
                         AppTextField(
                           label: 'Ad soyad',
-                          validator: (value) {
-                            if (value == null || value.trim().isEmpty) {
-                              return 'Ad soyad alanını doldur.';
-                            }
-                            return null;
-                          },
+                          controller: _name,
+                          validator: validateFullName,
                         ),
                         const SizedBox(height: 20),
                         AppButton(label: 'Formu doğrula', onPressed: _validate),

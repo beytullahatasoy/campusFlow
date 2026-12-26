@@ -27,7 +27,7 @@ class _ClubListScreenState extends State<ClubListScreen> {
         .where(
           (club) =>
               (_category == null || club.category == _category) &&
-              turkishSearchKey(club.name).contains(_query),
+              matchesSearch(_query, [club.name, club.description]),
         )
         .toList();
 
@@ -38,8 +38,7 @@ class _ClubListScreenState extends State<ClubListScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           TextField(
-            onChanged: (value) =>
-                setState(() => _query = turkishSearchKey(value)),
+            onChanged: (value) => setState(() => _query = value),
             decoration: const InputDecoration(
               labelText: 'Topluluk adıyla ara',
               prefixIcon: Icon(Icons.search),

@@ -4,13 +4,14 @@ import '../models/campus_event.dart';
 import '../theme/app_theme.dart';
 
 class EventStatusLabel extends StatelessWidget {
-  const EventStatusLabel(this.status, {super.key});
+  const EventStatusLabel({required this.event, required this.now, super.key});
 
-  final EventStatus status;
+  final CampusEvent event;
+  final DateTime now;
 
   @override
   Widget build(BuildContext context) {
-    final cancelled = status == EventStatus.cancelled;
+    final cancelled = event.status == EventStatus.cancelled;
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(8),
@@ -19,7 +20,7 @@ class EventStatusLabel extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         child: Text(
-          status.label,
+          event.statusLabel(now),
           style: Theme.of(context).textTheme.labelMedium
               ?.copyWith(color: cancelled ? AppTheme.red : AppTheme.navy),
         ),

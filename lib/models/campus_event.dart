@@ -87,6 +87,30 @@ class CampusEvent {
   final EventStatus status;
   final DateTime createdAt;
 
+  // Bitiş saati geçen etkinlik, yönetici henüz "tamamlandı" yapmamış olsa bile
+  // artık güncel değildir.
+  bool hasEnded(DateTime now) => !endsAt.isAfter(now);
+
+  bool isOngoing(DateTime now) => !startsAt.isAfter(now) && !hasEnded(now);
+
+  // Güncel etkinlik listelerinden çıkıp "Geçmiş ve iptal" bölümüne düşer mi?
+  bool isArchived(DateTime now) =>
+      status == EventStatus.cancelled ||
+      status == EventStatus.completed ||
+      hasEnded(now);
+
+  // Kayıt yalnızca yayında ve henüz başlamamış etkinliklere alınır.
+  bool acceptsParticipation(DateTime now) =>
+      status == EventStatus.published && startsAt.isAfter(now);
+
+  // Kullanıcıya gösterilecek durum metni, kayıtlı duruma ve saate bağlıdır.
+  String statusLabel(DateTime now) {
+    if (status != EventStatus.published) return status.label;
+    if (hasEnded(now)) return 'Sona erdi';
+    if (isOngoing(now)) return 'Devam ediyor';
+    return status.label;
+  }
+
   Map<String, Object?> toMap() => {
     'clubId': clubId,
     'title': title,

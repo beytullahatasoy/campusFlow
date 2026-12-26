@@ -13,7 +13,7 @@ void main() {
   testWidgets(
     'filters events and keeps selection after returning from detail',
     (tester) async {
-      await tester.pumpWidget(CampusFlowApp(now: _now));
+      await tester.pumpWidget(CampusFlowApp(clock: () => _now));
       await tester.pumpAndSettle();
 
       expect(find.text('CampusFlow'), findsOneWidget);
@@ -47,7 +47,7 @@ void main() {
   testWidgets('rejects a blank form and returns after local validation', (
     tester,
   ) async {
-    await tester.pumpWidget(CampusFlowApp(now: _now));
+    await tester.pumpWidget(CampusFlowApp(clock: () => _now));
     await tester.pumpAndSettle();
 
     final event = find.text('Flutter ile İlk Uygulaman');
@@ -84,7 +84,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-    await tester.pumpWidget(CampusFlowApp(now: _now));
+    await tester.pumpWidget(CampusFlowApp(clock: () => _now));
     await tester.pumpAndSettle();
     await _openTab(tester, 2);
     await tester.ensureVisible(find.text('Bahar Voleybol Buluşması'));
@@ -101,7 +101,7 @@ void main() {
   testWidgets('opens a club from search and lists only its published events', (
     tester,
   ) async {
-    await tester.pumpWidget(CampusFlowApp(now: _now));
+    await tester.pumpWidget(CampusFlowApp(clock: () => _now));
     await tester.pumpAndSettle();
     await _openTab(tester, 1);
 
@@ -124,7 +124,7 @@ void main() {
   testWidgets('shows and removes a local favorite from the profile', (
     tester,
   ) async {
-    await tester.pumpWidget(CampusFlowApp(now: _now));
+    await tester.pumpWidget(CampusFlowApp(clock: () => _now));
     await tester.pumpAndSettle();
     final card = find.text('Flutter ile İlk Uygulaman');
     await tester.ensureVisible(card);
@@ -155,7 +155,7 @@ void main() {
   testWidgets('filters calendar days and keeps the selected view across tabs', (
     tester,
   ) async {
-    await tester.pumpWidget(CampusFlowApp(now: _now));
+    await tester.pumpWidget(CampusFlowApp(clock: () => _now));
     await tester.pumpAndSettle();
     await _openTab(tester, 3);
     expect(find.text('Flutter ile İlk Uygulaman'), findsOneWidget);
@@ -180,7 +180,7 @@ void main() {
   testWidgets('opens an event category from home and shows archive status', (
     tester,
   ) async {
-    await tester.pumpWidget(CampusFlowApp(now: _now));
+    await tester.pumpWidget(CampusFlowApp(clock: () => _now));
     await tester.pumpAndSettle();
     final category = find.widgetWithText(ActionChip, 'Spor');
     await tester.ensureVisible(category);
