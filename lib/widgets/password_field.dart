@@ -10,6 +10,7 @@ class PasswordField extends StatefulWidget {
     this.autofillHints = const [AutofillHints.password],
     this.enabled = true,
     this.onSubmitted,
+    this.helperText,
     super.key,
   });
 
@@ -20,6 +21,7 @@ class PasswordField extends StatefulWidget {
   final Iterable<String> autofillHints;
   final bool enabled;
   final ValueChanged<String>? onSubmitted;
+  final String? helperText;
 
   @override
   State<PasswordField> createState() => _PasswordFieldState();
@@ -42,6 +44,8 @@ class _PasswordFieldState extends State<PasswordField> {
       validator: widget.validator,
       decoration: InputDecoration(
         labelText: widget.label,
+        helperText: widget.helperText,
+        prefixIcon: const Icon(Icons.lock_outline),
         suffixIcon: IconButton(
           tooltip: _hidden ? 'Şifreyi göster' : 'Şifreyi gizle',
           icon: Icon(

@@ -41,7 +41,7 @@ void main() {
     final during = _start.add(const Duration(hours: 1));
     final after = _start.add(const Duration(hours: 2));
 
-    expect(event.statusLabel(before), 'Yayında');
+    expect(event.statusLabel(before), 'Yaklaşan');
     expect(event.acceptsParticipation(before), isTrue);
     expect(event.statusLabel(during), 'Devam ediyor');
     expect(event.acceptsParticipation(during), isFalse);

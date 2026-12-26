@@ -70,7 +70,12 @@ class _ProfileFormScreenState extends State<ProfileFormScreen> {
         ),
       );
       // Tamamlama ekranını AuthGate kendiliğinden değiştirir.
-      if (mounted && !_isCompletion) Navigator.of(context).pop();
+      if (mounted && !_isCompletion) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Profilin güncellendi.')));
+        Navigator.of(context).pop();
+      }
     } catch (error) {
       // Form dolu kalır; kullanıcı aynı düğmeyle tekrar deneyebilir.
       if (mounted) setState(() => _error = errorMessage(error));
@@ -84,14 +89,17 @@ class _ProfileFormScreenState extends State<ProfileFormScreen> {
     return AuthPage(
       title: _isCompletion ? 'Profilini tamamla' : 'Profili düzenle',
       description: '${widget.profile.email} · ${UserProfile.universityName}',
+      showBrand: _isCompletion,
       children: [
         Form(
           key: _formKey,
+          autovalidateMode: AutovalidateMode.onUserInteractionIfError,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AppTextField(
                 label: 'Ad soyad',
+                icon: Icons.person_outline,
                 controller: _name,
                 enabled: !_busy,
                 textInputAction: TextInputAction.next,
@@ -100,6 +108,7 @@ class _ProfileFormScreenState extends State<ProfileFormScreen> {
               const SizedBox(height: 16),
               AppTextField(
                 label: 'Bölüm',
+                icon: Icons.school_outlined,
                 controller: _department,
                 enabled: !_busy,
                 textInputAction: TextInputAction.next,

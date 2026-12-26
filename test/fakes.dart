@@ -86,6 +86,12 @@ class FakeAuthService implements AuthService {
   Future<void> sendPasswordReset(String email) async => _call('reset');
 
   @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async => _call('changePassword');
+
+  @override
   Future<bool> signInWithGoogle() async {
     _call('google');
     if (googleResult) setUser(verifiedUser);

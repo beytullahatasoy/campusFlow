@@ -9,12 +9,21 @@ class AuthUser {
     required this.email,
     required this.emailVerified,
     this.displayName,
+    this.photoUrl,
+    this.providers = const ['password'],
   });
 
   final String uid;
   final String email;
   final bool emailVerified;
   final String? displayName;
+  final String? photoUrl;
+
+  // Hesabın giriş yöntemleri: 'password', 'google.com'.
+  final List<String> providers;
+
+  bool get hasPassword => providers.contains('password');
+  bool get usesGoogle => providers.contains('google.com');
 }
 
 // Firebase Authentication ile konuşan tek sınıf. Ekranlar Firebase'i doğrudan
@@ -41,6 +50,8 @@ class AuthService {
       email: user.email ?? '',
       emailVerified: user.emailVerified,
       displayName: user.displayName,
+      photoUrl: user.photoURL,
+      providers: [for (final info in user.providerData) info.providerId],
     );
   }
 
@@ -106,12 +117,32 @@ class AuthService {
     }
   }
 
+  // Firebase, şifre değiştirmeden önce mevcut şifreyle yeniden doğrulama
+  // ister. Böylece açık kalmış bir telefondan şifre değiştirilemez.
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final user = _auth.currentUser!;
+    await user.reauthenticateWithCredential(
+      EmailAuthProvider.credential(
+        email: user.email!,
+        password: currentPassword,
+      ),
+    );
+    await user.updatePassword(newPassword);
+  }
+
   // Kullanıcı Google penceresini kapatırsa false döner.
   Future<bool> signInWithGoogle() async {
     try {
       if (kIsWeb) {
         // Web'de Firebase'in açılır penceresi kullanılır.
-        await _auth.signInWithPopup(GoogleAuthProvider());
+        // Çıkıştan sonra farklı hesap seçilebilsin diye hesap listesi her
+        // seferinde gösterilir.
+        final provider = GoogleAuthProvider()
+          ..setCustomParameters({'prompt': 'select_account'});
+        await _auth.signInWithPopup(provider);
         return true;
       }
       // Android'de google_sign_in paketiyle hesap seçilir, alınan kimlik
@@ -144,12 +175,16 @@ class AuthService {
 
   Future<void> signOut() async {
     sendVerificationOnNextScreen = false;
-    if (!kIsWeb && _googleReady) {
-      // Sonraki girişte hesap yeniden seçilebilsin.
+    final usedGoogle = currentUser?.usesGoogle ?? false;
+    if (!kIsWeb && usedGoogle) {
+      // Sonraki girişte başka bir Google hesabı seçilebilsin. Uygulama yeniden
+      // açılmış olabileceği için paket önce hazırlanır.
       try {
+        await _prepareGoogle();
         await GoogleSignIn.instance.signOut();
-      } on GoogleSignInException catch (error) {
-        debugPrint('Google çıkışı yapılamadı: ${error.code}');
+      } catch (error) {
+        // Google tarafı başarısız olsa da Firebase oturumu kapatılır.
+        debugPrint('Google çıkışı yapılamadı: $error');
       }
     }
     await _auth.signOut();

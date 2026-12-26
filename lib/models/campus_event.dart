@@ -108,7 +108,7 @@ class CampusEvent {
     if (status != EventStatus.published) return status.label;
     if (hasEnded(now)) return 'Sona erdi';
     if (isOngoing(now)) return 'Devam ediyor';
-    return status.label;
+    return 'Yaklaşan';
   }
 
   Map<String, Object?> toMap() => {

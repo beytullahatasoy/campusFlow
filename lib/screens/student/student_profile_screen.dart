@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/student_data.dart';
 import '../../models/campus_event.dart';
 import '../../models/club.dart';
+import '../../models/favorites.dart';
 import '../../models/user_profile.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_button.dart';
@@ -11,30 +12,40 @@ import '../../widgets/club_card.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/event_card.dart';
 import '../../widgets/student_page.dart';
+import '../../widgets/user_avatar.dart';
 
 enum StudentCollection {
-  clubs('Topluluklarım', Icons.groups_outlined),
-  registrations('Katılımlarım', Icons.event_available_outlined),
-  favorites('Favorilerim', Icons.bookmark_border),
-  tasks('Görevlerim', Icons.checklist_rounded);
+  clubs('Topluluklarım', Icons.groups_outlined, 'Üyelik henüz açılmadı'),
+  registrations(
+    'Katılımlarım',
+    Icons.event_available_outlined,
+    'Etkinlik kaydı henüz açılmadı',
+  ),
+  favorites('Favorilerim', Icons.favorite_border, 'Beğendiğin etkinlikler'),
+  tasks('Görevlerim', Icons.checklist_rounded, 'Görev takibi henüz açılmadı');
 
-  const StudentCollection(this.label, this.icon);
+  const StudentCollection(this.label, this.icon, this.summary);
   final String label;
   final IconData icon;
+  final String summary;
 }
 
 class StudentProfileScreen extends StatelessWidget {
   const StudentProfileScreen({
     required this.data,
     required this.onCollection,
+    this.photoUrl,
     this.onEditProfile,
+    this.onOpenSettings,
     this.onSignOut,
     super.key,
   });
 
   final StudentData data;
   final ValueChanged<StudentCollection> onCollection;
+  final String? photoUrl;
   final VoidCallback? onEditProfile;
+  final VoidCallback? onOpenSettings;
   final VoidCallback? onSignOut;
 
   @override
@@ -42,106 +53,134 @@ class StudentProfileScreen extends StatelessWidget {
     final profile = data.profile;
     final identity = AppCard(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(20),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const CircleAvatar(
-              backgroundColor: AppTheme.mutedGold,
-              foregroundColor: AppTheme.navy,
-              radius: 28,
-              child: Icon(Icons.person_outline_rounded, size: 30),
+            Center(
+              child: UserAvatar(
+                name: profile.displayName,
+                photoUrl: photoUrl,
+                radius: 40,
+              ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             Text(
               profile.displayName,
-              style: Theme.of(context).textTheme.headlineSmall
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleLarge
                   ?.copyWith(color: AppTheme.navy, fontWeight: FontWeight.w800),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             Text(
               '${profile.department} · ${UserProfile.yearName(profile.year)}',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              profile.university,
+              textAlign: TextAlign.center,
               style: const TextStyle(color: AppTheme.muted),
             ),
-            const SizedBox(height: 5),
-            Text(profile.university),
-            const SizedBox(height: 5),
-            Text(profile.email, style: const TextStyle(color: AppTheme.muted)),
+            const SizedBox(height: 2),
+            Text(
+              profile.email,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppTheme.muted),
+            ),
             if (profile.interests.isNotEmpty) ...[
-              const SizedBox(height: 20),
-              const Text(
-                'İlgi alanları',
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  for (final interest in profile.interests)
-                    Chip(
-                      label: Text(interest),
-                      backgroundColor: AppTheme.canvas,
-                      side: const BorderSide(color: AppTheme.border),
-                    ),
-                ],
+              const SizedBox(height: 16),
+              Semantics(
+                label: 'İlgi alanları',
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    for (final interest in profile.interests)
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: AppTheme.navyTint,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 5,
+                          ),
+                          child: Text(
+                            interest,
+                            style: const TextStyle(color: AppTheme.navy),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ],
             if (onEditProfile != null) ...[
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                child: AppButton(
-                  label: 'Profili düzenle',
-                  onPressed: onEditProfile,
-                ),
-              ),
-            ],
-            if (onSignOut != null) ...[
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: AppButton(
-                  label: 'Çıkış yap',
-                  outlined: true,
-                  onPressed: onSignOut,
-                ),
+              const SizedBox(height: 18),
+              AppButton(
+                label: 'Profili düzenle',
+                leading: const Icon(Icons.edit_outlined, size: 18),
+                onPressed: onEditProfile,
               ),
             ],
           ],
         ),
       ),
     );
-    final collections = Column(
+    final menu = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final collection in StudentCollection.values)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: AppCard(
-              onTap: () => onCollection(collection),
-              child: ListTile(
-                leading: Icon(collection.icon, color: AppTheme.navy),
-                title: Text(collection.label),
-                trailing: const Icon(
-                  Icons.chevron_right_rounded,
-                  color: AppTheme.navy,
+        AppCard(
+          child: Column(
+            children: [
+              for (final collection in StudentCollection.values)
+                ListTile(
+                  leading: Icon(collection.icon, color: AppTheme.navy),
+                  title: Text(collection.label),
+                  subtitle: Text(collection.summary),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => onCollection(collection),
                 ),
-              ),
-            ),
+              if (onOpenSettings != null) ...[
+                const Divider(height: 1, color: AppTheme.border),
+                ListTile(
+                  leading: const Icon(
+                    Icons.settings_outlined,
+                    color: AppTheme.navy,
+                  ),
+                  title: const Text('Hesap ayarları'),
+                  subtitle: const Text('Giriş yöntemi ve şifre'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: onOpenSettings,
+                ),
+              ],
+            ],
           ),
+        ),
+        if (onSignOut != null) ...[
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: onSignOut,
+            style: OutlinedButton.styleFrom(foregroundColor: AppTheme.red),
+            icon: const Icon(Icons.logout),
+            label: const Text('Çıkış yap'),
+          ),
+        ],
       ],
     );
 
     return StudentPage(
       title: 'Profil',
-      description: 'Hesap bilgilerin',
+      maxWidth: 940,
       child: LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxWidth < 720) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [identity, const SizedBox(height: 22), collections],
+              children: [identity, const SizedBox(height: 16), menu],
             );
           }
           return Row(
@@ -149,7 +188,7 @@ class StudentProfileScreen extends StatelessWidget {
             children: [
               Expanded(child: identity),
               const SizedBox(width: 24),
-              Expanded(child: collections),
+              Expanded(child: menu),
             ],
           );
         },
@@ -172,7 +211,7 @@ class ProfileCollectionScreen extends StatelessWidget {
   final StudentCollection collection;
   final StudentData data;
   final DateTime now;
-  final ValueNotifier<Set<String>> favorites;
+  final Favorites favorites;
   final ValueChanged<CampusEvent> onEvent;
   final ValueChanged<Club> onClub;
 
@@ -196,8 +235,8 @@ class ProfileCollectionScreen extends StatelessWidget {
             valueListenable: favorites,
             builder: (context, ids, _) => _events(
               ids,
-              'Bir etkinliğin detayından favorilerine ekleyebilirsin. Favoriler '
-              'şimdilik uygulama kapanınca silinir.',
+              'Etkinliklerdeki kalp simgesine dokunarak favorilerine '
+              'ekleyebilirsin. Favoriler şimdilik uygulama kapanınca silinir.',
             ),
           ),
           StudentCollection.tasks => const EmptyState(
@@ -217,6 +256,7 @@ class ProfileCollectionScreen extends StatelessWidget {
             event: event,
             clubName: data.clubName(event.clubId),
             now: now,
+            favorites: favorites,
             compact: true,
             onTap: () => onEvent(event),
           ),

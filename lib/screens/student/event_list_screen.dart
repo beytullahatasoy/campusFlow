@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../../data/student_data.dart';
 import '../../models/campus_event.dart';
+import '../../models/favorites.dart';
+import '../../theme/app_theme.dart';
 import '../../utils/campus_date.dart';
 import '../../utils/turkish_search.dart';
 import '../../widgets/category_filter.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/event_card.dart';
+import '../../widgets/search_field.dart';
 import '../../widgets/student_page.dart';
 
 class EventListScreen extends StatefulWidget {
@@ -16,6 +19,8 @@ class EventListScreen extends StatefulWidget {
     required this.onEvent,
     required this.categoryShortcut,
     required this.shortcutRevision,
+    required this.favorites,
+    this.queryShortcut = '',
     super.key,
   });
 
@@ -24,6 +29,8 @@ class EventListScreen extends StatefulWidget {
   final ValueChanged<CampusEvent> onEvent;
   final String? categoryShortcut;
   final int shortcutRevision;
+  final String queryShortcut;
+  final Favorites favorites;
 
   @override
   State<EventListScreen> createState() => _EventListScreenState();
@@ -42,7 +49,7 @@ class _EventListScreenState extends State<EventListScreen> {
       _category = widget.categoryShortcut;
       _day = null;
       _archive = false;
-      _search.clear();
+      _search.text = widget.queryShortcut;
     }
   }
 
@@ -87,13 +94,10 @@ class _EventListScreenState extends State<EventListScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(
+          SearchField(
             controller: _search,
+            label: 'Etkinlik veya topluluk ara',
             onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(
-              labelText: 'Etkinlik veya topluluk ara',
-              prefixIcon: Icon(Icons.search),
-            ),
           ),
           const SizedBox(height: 14),
           CategoryFilter(
@@ -132,7 +136,12 @@ class _EventListScreenState extends State<EventListScreen> {
           const SizedBox(height: 20),
           if (events.isEmpty)
             const EmptyState(message: 'Filtrelerine uygun etkinlik bulunamadı.')
-          else
+          else ...[
+            Text(
+              '${events.length} etkinlik',
+              style: const TextStyle(color: AppTheme.muted),
+            ),
+            const SizedBox(height: 8),
             LayoutBuilder(
               builder: (context, constraints) {
                 final width = constraints.maxWidth;
@@ -150,6 +159,7 @@ class _EventListScreenState extends State<EventListScreen> {
                           event: event,
                           clubName: widget.data.clubName(event.clubId),
                           now: widget.now,
+                          favorites: widget.favorites,
                           onTap: () => widget.onEvent(event),
                         ),
                       ),
@@ -157,6 +167,7 @@ class _EventListScreenState extends State<EventListScreen> {
                 );
               },
             ),
+          ],
         ],
       ),
     );

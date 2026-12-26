@@ -154,7 +154,7 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(
-      find.textContaining('Bir etkinliğin detayından favorilerine'),
+      find.textContaining('kalp simgesine dokunarak'),
       findsOneWidget,
     );
   });

@@ -10,6 +10,11 @@ const _noConnection =
 String errorMessage(Object error) {
   if (error is TimeoutException) return _noConnection;
   if (error is GoogleSignInException) {
+    if (error.code == GoogleSignInExceptionCode.clientConfigurationError ||
+        error.code == GoogleSignInExceptionCode.providerConfigurationError) {
+      return 'Google ile giriş bu cihaz için henüz ayarlanmamış. E-posta ile '
+          'giriş yapabilirsin.';
+    }
     return 'Google ile giriş tamamlanamadı. Tekrar dene veya e-posta ile '
         'giriş yap.';
   }
@@ -24,6 +29,8 @@ String errorMessage(Object error) {
         'Bu e-posta ile kayıt açılamadı. Giriş yapmayı veya şifreni '
             'sıfırlamayı dene.',
       'weak-password' => 'Daha güçlü bir şifre belirle.',
+      'requires-recent-login' =>
+        'Güvenlik için çıkış yapıp tekrar giriş yapman gerekiyor.',
       'user-disabled' => 'Bu hesap kullanıma kapatılmış.',
       'too-many-requests' =>
         'Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene.',

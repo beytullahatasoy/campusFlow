@@ -7,12 +7,14 @@ class StudentPage extends StatelessWidget {
     required this.child,
     this.title,
     this.description,
+    this.maxWidth = 1120,
     super.key,
   });
 
   final Widget child;
   final String? title;
   final String? description;
+  final double maxWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -24,7 +26,7 @@ class StudentPage extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1120),
+            constraints: BoxConstraints(maxWidth: maxWidth),
             child: SizedBox(
               width: double.infinity,
               child: Column(
@@ -33,7 +35,7 @@ class StudentPage extends StatelessWidget {
                   if (title != null) ...[
                     Text(
                       title!,
-                      style: Theme.of(context).textTheme.headlineLarge
+                      style: Theme.of(context).textTheme.headlineSmall
                           ?.copyWith(
                             color: AppTheme.navy,
                             fontWeight: FontWeight.w800,
@@ -46,7 +48,7 @@ class StudentPage extends StatelessWidget {
                         style: const TextStyle(color: AppTheme.muted),
                       ),
                     ],
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 18),
                   ],
                   child,
                 ],
@@ -69,7 +71,7 @@ class SectionHeading extends StatelessWidget {
   Widget build(BuildContext context) {
     final heading = Text(
       title,
-      style: Theme.of(context).textTheme.headlineSmall
+      style: Theme.of(context).textTheme.titleLarge
           ?.copyWith(color: AppTheme.navy, fontWeight: FontWeight.w800),
     );
     return Wrap(

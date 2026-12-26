@@ -63,21 +63,24 @@ class _RegisterScreenState extends State<RegisterScreen> {
       children: [
         Form(
           key: _formKey,
+          autovalidateMode: AutovalidateMode.onUserInteractionIfError,
           child: AutofillGroup(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 AppTextField(
                   label: 'Ad soyad',
+                  icon: Icons.person_outline,
                   controller: _name,
                   enabled: !_busy,
                   textInputAction: TextInputAction.next,
                   autofillHints: const [AutofillHints.name],
                   validator: validateFullName,
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
                 AppTextField(
                   label: 'E-posta',
+                  icon: Icons.mail_outline,
                   controller: _email,
                   enabled: !_busy,
                   keyboardType: TextInputType.emailAddress,
@@ -86,15 +89,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   autofillHints: const [AutofillHints.email],
                   validator: validateEmail,
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
                 PasswordField(
+                  helperText: 'En az 8 karakter',
                   controller: _password,
                   enabled: !_busy,
                   textInputAction: TextInputAction.next,
                   autofillHints: const [AutofillHints.newPassword],
                   validator: validateNewPassword,
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
                 PasswordField(
                   label: 'Şifre tekrarı',
                   controller: _repeat,
@@ -111,6 +115,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   onPressed: _register,
                 ),
                 FormMessage(_error),
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: _busy ? null : () => Navigator.of(context).pop(),
+                  child: const Text('Zaten hesabın var mı? Giriş yap'),
+                ),
               ],
             ),
           ),

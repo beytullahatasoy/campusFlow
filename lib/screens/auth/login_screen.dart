@@ -72,16 +72,19 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     return AuthPage(
       title: 'Giriş yap',
-      description: 'Kampüs etkinliklerini ve toplulukları keşfet.',
+      description: 'Hesabınla devam et.',
       children: [
         Form(
           key: _formKey,
+          // Hata gösterilen alan, düzeltilirken yeniden denetlenir.
+          autovalidateMode: AutovalidateMode.onUserInteractionIfError,
           child: AutofillGroup(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 AppTextField(
                   label: 'E-posta',
+                  icon: Icons.mail_outline,
                   controller: _email,
                   enabled: !_busy,
                   keyboardType: TextInputType.emailAddress,
@@ -90,7 +93,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   autofillHints: const [AutofillHints.email],
                   validator: validateEmail,
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
                 PasswordField(
                   controller: _password,
                   enabled: !_busy,
@@ -116,10 +119,31 @@ class _LoginScreenState extends State<LoginScreen> {
                   loading: _busy,
                   onPressed: _signIn,
                 ),
-                const SizedBox(height: 8),
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: Row(
+                    children: [
+                      Expanded(child: Divider()),
+                      Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 12),
+                        child: Text('veya'),
+                      ),
+                      Expanded(child: Divider()),
+                    ],
+                  ),
+                ),
                 AppButton(
                   label: 'Google ile giriş yap',
                   outlined: true,
+                  leading: const ExcludeSemantics(
+                    child: Text(
+                      'G',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
                   onPressed: _busy ? null : _signInWithGoogle,
                 ),
                 FormMessage(_error),

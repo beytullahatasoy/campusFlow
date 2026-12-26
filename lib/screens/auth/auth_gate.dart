@@ -9,7 +9,9 @@ import '../../models/user_profile.dart';
 import '../../services/auth_service.dart';
 import '../../services/profile_service.dart';
 import '../../utils/error_messages.dart';
+import '../../widgets/confirm_sign_out.dart';
 import '../../widgets/status_screen.dart';
+import '../student/account_settings_screen.dart';
 import '../student/student_shell.dart';
 import 'login_screen.dart';
 import 'profile_form_screen.dart';
@@ -77,6 +79,7 @@ class _AuthGateState extends State<AuthGate> {
   }
 
   Future<void> _signOut() async {
+    if (!await confirmSignOut(context) || !mounted) return;
     try {
       await _auth.signOut();
     } catch (error) {
@@ -157,10 +160,24 @@ class _AuthGateState extends State<AuthGate> {
           key: ValueKey(user.uid),
           clock: widget.clock,
           data: StudentData(clubs: _clubs, events: _events, profile: saved),
+          photoUrl: user.photoUrl,
           onEditProfile: () => _editProfile(user, saved),
+          onOpenSettings: () => _openSettings(user),
           onSignOut: _signOut,
         );
       },
+    );
+  }
+
+  void _openSettings(AuthUser user) {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => AccountSettingsScreen(
+          authService: _auth,
+          user: user,
+          onSignOut: _signOut,
+        ),
+      ),
     );
   }
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/campus_event.dart';
 import '../../models/club.dart';
+import '../../models/favorites.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/club_card.dart';
@@ -15,6 +16,7 @@ class ClubDetailScreen extends StatelessWidget {
     required this.events,
     required this.now,
     required this.onEvent,
+    required this.favorites,
     super.key,
   });
 
@@ -22,12 +24,14 @@ class ClubDetailScreen extends StatelessWidget {
   final Iterable<CampusEvent> events;
   final DateTime now;
   final ValueChanged<CampusEvent> onEvent;
+  final Favorites favorites;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Topluluk detayı')),
       body: StudentPage(
+        maxWidth: 720,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -49,7 +53,7 @@ class ClubDetailScreen extends StatelessWidget {
                     const SizedBox(height: 6),
                     Text(
                       club.name,
-                      style: Theme.of(context).textTheme.headlineMedium
+                      style: Theme.of(context).textTheme.headlineSmall
                           ?.copyWith(
                             color: AppTheme.navy,
                             fontWeight: FontWeight.w800,
@@ -85,6 +89,7 @@ class ClubDetailScreen extends StatelessWidget {
                     event: event,
                     clubName: club.name,
                     now: now,
+                    favorites: favorites,
                     compact: true,
                     onTap: () => onEvent(event),
                   ),

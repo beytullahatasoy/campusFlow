@@ -12,6 +12,7 @@ class AppTextField extends StatelessWidget {
     this.helperText,
     this.enabled = true,
     this.onSubmitted,
+    this.icon,
     super.key,
   });
 
@@ -25,6 +26,7 @@ class AppTextField extends StatelessWidget {
   final String? helperText;
   final bool enabled;
   final ValueChanged<String>? onSubmitted;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -36,6 +38,7 @@ class AppTextField extends StatelessWidget {
         labelText: label,
         helperText: helperText,
         helperMaxLines: 2,
+        prefixIcon: icon == null ? null : Icon(icon),
       ),
       textCapitalization: textCapitalization,
       textInputAction: textInputAction,

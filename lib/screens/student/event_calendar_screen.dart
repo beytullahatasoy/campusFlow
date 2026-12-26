@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/student_data.dart';
 import '../../models/campus_event.dart';
+import '../../models/favorites.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/campus_date.dart';
 import '../../widgets/app_card.dart';
@@ -14,12 +15,14 @@ class EventCalendarScreen extends StatefulWidget {
     required this.data,
     required this.now,
     required this.onEvent,
+    required this.favorites,
     super.key,
   });
 
   final StudentData data;
   final DateTime now;
   final ValueChanged<CampusEvent> onEvent;
+  final Favorites favorites;
 
   @override
   State<EventCalendarScreen> createState() => _EventCalendarScreenState();
@@ -29,7 +32,6 @@ class _EventCalendarScreenState extends State<EventCalendarScreen> {
   late DateTime _selected;
   bool _weekly = false;
   bool _registeredOnly = false;
-  int _calendarReset = 0;
 
   DateTime get _today => campusDay(widget.now);
   DateTime get _firstDate => DateTime(_today.year - 1);
@@ -92,31 +94,25 @@ class _EventCalendarScreenState extends State<EventCalendarScreen> {
                         onSelected: (_) => setState(() => _weekly = true),
                       ),
                       TextButton(
-                        onPressed: () => setState(() {
-                          _selected = _today;
-                          _calendarReset++;
-                        }),
+                        onPressed: () => setState(() => _selected = _today),
                         child: const Text('Bugün'),
                       ),
                     ],
                   ),
-                  if (_weekly)
-                    _WeekPicker(
-                      selected: _selected,
-                      firstDate: _firstDate,
-                      lastDate: _lastDate,
-                      hasEvents: (day) => eventsOn(day).isNotEmpty,
-                      onChanged: (day) => setState(() => _selected = day),
-                    )
-                  else
-                    CalendarDatePicker(
-                      key: ValueKey(_calendarReset),
-                      currentDate: _today,
-                      initialDate: _selected,
-                      firstDate: _firstDate,
-                      lastDate: _lastDate,
-                      onDateChanged: (day) => setState(() => _selected = day),
-                    ),
+                  _DayPicker(
+                    weekly: _weekly,
+                    selected: _selected,
+                    today: _today,
+                    firstDate: _firstDate,
+                    lastDate: _lastDate,
+                    hasEvents: (day) => eventsOn(day).isNotEmpty,
+                    onChanged: (day) => setState(() => _selected = day),
+                  ),
+                  const Text(
+                    'Nokta olan günlerde etkinlik var.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: AppTheme.muted, fontSize: 12),
+                  ),
                 ],
               ),
             ),
@@ -150,6 +146,7 @@ class _EventCalendarScreenState extends State<EventCalendarScreen> {
                       event: event,
                       clubName: widget.data.clubName(event.clubId),
                       now: widget.now,
+                      favorites: widget.favorites,
                       compact: true,
                       onTap: () => widget.onEvent(event),
                     ),
@@ -177,38 +174,58 @@ class _EventCalendarScreenState extends State<EventCalendarScreen> {
   }
 }
 
-class _WeekPicker extends StatelessWidget {
-  const _WeekPicker({
+// Ay veya hafta görünümü. İkisi de 7 günlük satırlardan oluşur; etkinlik
+// bulunan günlerin altında nokta çıkar.
+class _DayPicker extends StatelessWidget {
+  const _DayPicker({
+    required this.weekly,
     required this.selected,
+    required this.today,
     required this.firstDate,
     required this.lastDate,
     required this.hasEvents,
     required this.onChanged,
   });
 
+  final bool weekly;
   final DateTime selected;
+  final DateTime today;
   final DateTime firstDate;
   final DateTime lastDate;
   final bool Function(DateTime) hasEvents;
   final ValueChanged<DateTime> onChanged;
 
+  // Bir önceki veya sonraki haftaya/aya geçildiğinde seçilecek gün.
+  DateTime _move(int step) {
+    if (weekly) return shiftCalendarDay(selected, 7 * step);
+    // Hedef ay daha kısaysa ayın son günü seçilir (31 Ocak → 28 Şubat).
+    final month = DateTime(selected.year, selected.month + step);
+    final days = DateUtils.getDaysInMonth(month.year, month.month);
+    return DateTime(month.year, month.month, selected.day.clamp(1, days));
+  }
+
   @override
   Widget build(BuildContext context) {
-    final weekdays = MaterialLocalizations.of(context);
-    final monday = shiftCalendarDay(
-      selected,
-      DateTime.monday - selected.weekday,
-    );
-    final previous = shiftCalendarDay(selected, -7);
-    final next = shiftCalendarDay(selected, 7);
-    final days = List.generate(7, (index) => shiftCalendarDay(monday, index));
+    final localizations = MaterialLocalizations.of(context);
+    final monthStart = DateTime(selected.year, selected.month);
+    final first = weekly ? selected : monthStart;
+    final monday = shiftCalendarDay(first, DateTime.monday - first.weekday);
+    final weeks = weekly
+        ? 1
+        : ((monthStart.weekday - 1) +
+                  DateUtils.getDaysInMonth(selected.year, selected.month) +
+                  6) ~/
+              7;
+    final previous = _move(-1);
+    final next = _move(1);
+    final unit = weekly ? 'hafta' : 'ay';
 
     return Column(
       children: [
         Row(
           children: [
             IconButton(
-              tooltip: 'Önceki hafta',
+              tooltip: 'Önceki $unit',
               onPressed: previous.isBefore(firstDate)
                   ? null
                   : () => onChanged(previous),
@@ -216,93 +233,120 @@ class _WeekPicker extends StatelessWidget {
             ),
             Expanded(
               child: Text(
-                weekdays.formatMonthYear(selected),
+                localizations.formatMonthYear(selected),
                 textAlign: TextAlign.center,
+                style: const TextStyle(fontWeight: FontWeight.w800),
               ),
             ),
             IconButton(
-              tooltip: 'Sonraki hafta',
+              tooltip: 'Sonraki $unit',
               onPressed: next.isAfter(lastDate) ? null : () => onChanged(next),
               icon: const Icon(Icons.chevron_right),
             ),
           ],
         ),
-        const SizedBox(height: 8),
         Row(
           children: [
-            for (final day in days)
+            for (var i = 0; i < 7; i++)
               Expanded(
-                child: _WeekDay(
-                  day: day,
-                  selected: selected,
-                  hasEvent: hasEvents(day),
-                  onChanged: onChanged,
-                  firstDate: firstDate,
-                  lastDate: lastDate,
+                child: ExcludeSemantics(
+                  child: Text(
+                    localizations.narrowWeekdays[(i + 1) % 7],
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: AppTheme.muted),
+                  ),
                 ),
               ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 4),
+        for (var week = 0; week < weeks; week++)
+          Row(
+            children: [
+              for (var i = 0; i < 7; i++)
+                Expanded(child: _day(shiftCalendarDay(monday, week * 7 + i))),
+            ],
+          ),
+        const SizedBox(height: 8),
       ],
+    );
+  }
+
+  Widget _day(DateTime day) {
+    // Ay görünümünde komşu ayların günleri boş bırakılır.
+    if (!weekly && day.month != selected.month) return const SizedBox.shrink();
+    final enabled = !day.isBefore(firstDate) && !day.isAfter(lastDate);
+    return _Day(
+      day: day,
+      selected: DateUtils.isSameDay(day, selected),
+      isToday: DateUtils.isSameDay(day, today),
+      hasEvent: hasEvents(day),
+      onTap: enabled ? () => onChanged(day) : null,
     );
   }
 }
 
-class _WeekDay extends StatelessWidget {
-  const _WeekDay({
+class _Day extends StatelessWidget {
+  const _Day({
     required this.day,
     required this.selected,
+    required this.isToday,
     required this.hasEvent,
-    required this.onChanged,
-    required this.firstDate,
-    required this.lastDate,
+    required this.onTap,
   });
 
   final DateTime day;
-  final DateTime selected;
+  final bool selected;
+  final bool isToday;
   final bool hasEvent;
-  final ValueChanged<DateTime> onChanged;
-  final DateTime firstDate;
-  final DateTime lastDate;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final localizations = MaterialLocalizations.of(context);
-    final active = DateUtils.isSameDay(day, selected);
-    final enabled = !day.isBefore(firstDate) && !day.isAfter(lastDate);
-    return Tooltip(
-      message: localizations.formatFullDate(day),
-      child: Semantics(
-        selected: active,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(8),
-          onTap: enabled ? () => onChanged(day) : null,
+    final date = MaterialLocalizations.of(context).formatFullDate(day);
+    final color = selected ? AppTheme.white : AppTheme.ink;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: hasEvent ? '$date, etkinlik var' : date,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(2),
           child: Ink(
+            height: 46,
             decoration: BoxDecoration(
-              color: active ? AppTheme.mutedGold : AppTheme.white,
-              borderRadius: BorderRadius.circular(8),
+              color: selected
+                  ? AppTheme.navy
+                  : hasEvent
+                  ? AppTheme.mutedGold
+                  : null,
+              borderRadius: BorderRadius.circular(10),
+              border: isToday
+                  ? Border.all(color: AppTheme.red, width: 2)
+                  : null,
             ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 9),
-              child: Column(
-                children: [
-                  Text(localizations.narrowWeekdays[day.weekday % 7]),
-                  const SizedBox(height: 4),
-                  FittedBox(
-                    child: Text(
-                      '${day.day}',
-                      style: const TextStyle(fontWeight: FontWeight.w800),
-                    ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '${day.day}',
+                    textScaler: MediaQuery.textScalerOf(context)
+                        .clamp(maxScaleFactor: 1.4),
+                    style: TextStyle(color: color, fontWeight: FontWeight.w700),
                   ),
-                  const SizedBox(height: 4),
-                  Icon(
-                    Icons.circle,
-                    size: 5,
-                    color: hasEvent ? AppTheme.navy : Colors.transparent,
-                  ),
-                ],
-              ),
+                ),
+                Icon(
+                  Icons.circle,
+                  size: 6,
+                  color: hasEvent ? color : Colors.transparent,
+                ),
+              ],
             ),
           ),
         ),

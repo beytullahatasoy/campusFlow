@@ -5,6 +5,7 @@ import '../../utils/turkish_search.dart';
 import '../../widgets/category_filter.dart';
 import '../../widgets/club_card.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/search_field.dart';
 import '../../widgets/student_page.dart';
 
 class ClubListScreen extends StatefulWidget {
@@ -18,8 +19,14 @@ class ClubListScreen extends StatefulWidget {
 }
 
 class _ClubListScreenState extends State<ClubListScreen> {
+  final _search = TextEditingController();
   String? _category;
-  String _query = '';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -27,7 +34,7 @@ class _ClubListScreenState extends State<ClubListScreen> {
         .where(
           (club) =>
               (_category == null || club.category == _category) &&
-              matchesSearch(_query, [club.name, club.description]),
+              matchesSearch(_search.text, [club.name, club.description]),
         )
         .toList();
 
@@ -37,12 +44,10 @@ class _ClubListScreenState extends State<ClubListScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(
-            onChanged: (value) => setState(() => _query = value),
-            decoration: const InputDecoration(
-              labelText: 'Topluluk adıyla ara',
-              prefixIcon: Icon(Icons.search),
-            ),
+          SearchField(
+            controller: _search,
+            label: 'Topluluk adıyla ara',
+            onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: 14),
           CategoryFilter(
@@ -54,15 +59,29 @@ class _ClubListScreenState extends State<ClubListScreen> {
           if (matches.isEmpty)
             const EmptyState(message: 'Aramana uygun topluluk bulunamadı.')
           else
-            for (final club in matches)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: ClubCard(
-                  club: club,
-                  showDescription: true,
-                  onTap: () => widget.onClub(club),
-                ),
-              ),
+            // Geniş ekranda iki sütun.
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final columns = constraints.maxWidth >= 700 ? 2 : 1;
+                final width =
+                    (constraints.maxWidth - 12 * (columns - 1)) / columns;
+                return Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: [
+                    for (final club in matches)
+                      SizedBox(
+                        width: width,
+                        child: ClubCard(
+                          club: club,
+                          showDescription: true,
+                          onTap: () => widget.onClub(club),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
         ],
       ),
     );

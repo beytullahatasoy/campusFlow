@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../../models/campus_event.dart';
+import '../../models/favorites.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/campus_date.dart';
+import '../../utils/campus_format.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/event_artwork.dart';
 import '../../widgets/event_status_label.dart';
+import '../../widgets/favorite_button.dart';
 import 'participation_form_screen.dart';
 
 class EventDetailScreen extends StatelessWidget {
@@ -14,7 +17,6 @@ class EventDetailScreen extends StatelessWidget {
     required this.event,
     required this.clubName,
     required this.favorites,
-    required this.onToggleFavorite,
     required this.now,
     this.participantName,
     super.key,
@@ -22,8 +24,7 @@ class EventDetailScreen extends StatelessWidget {
 
   final CampusEvent event;
   final String clubName;
-  final ValueNotifier<Set<String>> favorites;
-  final VoidCallback onToggleFavorite;
+  final Favorites favorites;
   final ValueNotifier<DateTime> now;
   final String? participantName;
 
@@ -54,33 +55,19 @@ class EventDetailScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final localizations = MaterialLocalizations.of(context);
     final date = localizations.formatFullDate(campusDay(event.startsAt));
-    String time(DateTime instant) => localizations.formatTimeOfDay(
-      TimeOfDay.fromDateTime(campusTime(instant)),
-      alwaysUse24HourFormat: true,
-    );
-    final range = eventStartsOn(event.endsAt, campusDay(event.startsAt))
-        ? '$date · ${time(event.startsAt)}–${time(event.endsAt)}'
-        : '$date · ${time(event.startsAt)} – '
-              '${localizations.formatFullDate(campusDay(event.endsAt))} · ${time(event.endsAt)}';
+    final sameDay = eventStartsOn(event.endsAt, campusDay(event.startsAt));
+    final start = campusClock(event.startsAt);
+    final end = campusClock(event.endsAt);
+    final range = sameDay
+        ? '$start–$end'
+        : '$start – ${localizations.formatFullDate(campusDay(event.endsAt))} '
+              '$end';
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Etkinlik detayı'),
         actions: [
-          ValueListenableBuilder<Set<String>>(
-            valueListenable: favorites,
-            builder: (context, ids, child) {
-              final saved = ids.contains(event.id);
-              return IconButton(
-                tooltip: saved ? 'Favorilerden çıkar' : 'Favorilere ekle',
-                onPressed: onToggleFavorite,
-                icon: Icon(
-                  saved ? Icons.bookmark : Icons.bookmark_border,
-                  color: AppTheme.navy,
-                ),
-              );
-            },
-          ),
+          FavoriteButton(favorites: favorites, eventId: event.id),
           const SizedBox(width: 12),
         ],
       ),
@@ -110,7 +97,7 @@ class EventDetailScreen extends StatelessWidget {
                           const SizedBox(height: 8),
                           Text(
                             event.title,
-                            style: theme.textTheme.headlineMedium?.copyWith(
+                            style: theme.textTheme.headlineSmall?.copyWith(
                               color: AppTheme.navy,
                               fontWeight: FontWeight.w800,
                             ),
@@ -126,22 +113,38 @@ class EventDetailScreen extends StatelessWidget {
                           const SizedBox(height: 24),
                           _DetailRow(
                             icon: Icons.calendar_today_outlined,
+                            title: 'Tarih',
+                            label: date,
+                          ),
+                          _DetailRow(
+                            icon: Icons.schedule,
+                            title: 'Saat',
                             label: range,
                           ),
-                          const SizedBox(height: 12),
                           _DetailRow(
                             icon: event.type == EventType.online
                                 ? Icons.videocam_outlined
                                 : Icons.place_outlined,
+                            title: 'Konum',
                             label: event.type == EventType.online
                                 ? '${event.type.label} · Örnek bağlantı: ${event.venue}'
                                 : '${event.type.label} · ${event.venue}',
                           ),
-                          if (event.speaker case final speaker?) ...[
-                            const SizedBox(height: 12),
-                            _DetailRow(icon: Icons.mic_none, label: speaker),
-                          ],
-                          const SizedBox(height: 24),
+                          if (event.speaker case final speaker?)
+                            _DetailRow(
+                              icon: Icons.mic_none,
+                              title: 'Konuşmacı',
+                              label: speaker,
+                            ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'Etkinlik hakkında',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: AppTheme.navy,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
                           Text(
                             event.description,
                             style: theme.textTheme.bodyLarge,
@@ -150,7 +153,14 @@ class EventDetailScreen extends StatelessWidget {
                             valueListenable: now,
                             builder: (context, time, _) {
                               if (!event.acceptsParticipation(time)) {
-                                return const SizedBox.shrink();
+                                // Düğmenin neden olmadığı açıkça yazılır.
+                                return const Padding(
+                                  padding: EdgeInsets.only(top: 20),
+                                  child: Text(
+                                    'Bu etkinlik için katılım alınmıyor.',
+                                    style: TextStyle(color: AppTheme.muted),
+                                  ),
+                                );
                               }
                               return Padding(
                                 padding: const EdgeInsets.only(top: 24),
@@ -179,20 +189,39 @@ class EventDetailScreen extends StatelessWidget {
 }
 
 class _DetailRow extends StatelessWidget {
-  const _DetailRow({required this.icon, required this.label});
+  const _DetailRow({
+    required this.icon,
+    required this.title,
+    required this.label,
+  });
 
   final IconData icon;
+  final String title;
   final String label;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, size: 20, color: AppTheme.navy),
-        const SizedBox(width: 10),
-        Expanded(child: Text(label)),
-      ],
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 20, color: AppTheme.navy),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(color: AppTheme.muted, fontSize: 12),
+                ),
+                Text(label),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
