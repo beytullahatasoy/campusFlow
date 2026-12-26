@@ -237,14 +237,30 @@ Web ve Android farklıdır (`AuthService.signInWithGoogle`):
 
 Kullanıcı vazgeçerse metot `false` döner, hata sayılmaz. İlk girişte profil belgesi olmadığı için `AuthGate` profil tamamlama ekranını açar. Belge varsa hiçbir şey yazılmaz.
 
-## 19. S1 öncesi düzeltilen davranışlar
+## 19. Hesap ayarları, favoriler ve gezinme
+
+**Şifre değiştirme** (`AuthService.changePassword`): önce `reauthenticateWithCredential` ile mevcut şifre doğrulanır, sonra `updatePassword` çağrılır. Firebase hassas işlemlerde yakın zamanda giriş ister; açık kalmış bir telefondan şifre değiştirilemesin diye. Google hesabının Firebase'de şifresi olmadığı için bu seçenek gösterilmez (`AuthUser.hasPassword`).
+
+**Çıkış onayı** (`widgets/confirm_sign_out.dart`): `showDialog` bir `Future<bool>` döndürür. Onay `AuthGate._signOut` içinde sorulduğu için bütün çıkış düğmeleri aynı davranır.
+
+**Favoriler** (`models/favorites.dart`): `ValueNotifier<Set<String>>`. Her kalp düğmesi `ValueListenableBuilder` ile dinler; bir yerde eklenen favori diğer ekranlarda da dolu görünür. Nesne `StudentShell`'in State'inde durur, `StudentShell`'e `ValueKey(user.uid)` verildiği için başka hesap girince sıfırdan oluşur.
+
+**Aynı sayfayı iki kez açmama** (`StudentShell._push`): açık sayfanın anahtarı bir `Set` içinde tutulur.
+
+**Geri tuşu:** `PopScope` ana sekmede değilken çıkışı engeller ve ana sekmeye döner.
+
+**Responsive:** genişlik 1000 pikselden büyükse alt menü yerine `NavigationRail` kullanılır; kart sütun sayısı `LayoutBuilder` ile belirlenir.
+
+**Takvim:** hazır `CalendarDatePicker` etkinlik günlerini işaretleyemediği için ay ve hafta görünümü 7'şerli satırlarla çizilir.
+
+## 20. S1 öncesi düzeltilen davranışlar
 
 - **Saat:** `StudentShell`, `ValueNotifier<DateTime>` tutar ve 30 saniyede bir günceller.
-- **Durum etiketi:** `CampusEvent.statusLabel(now)` → Yayında / Devam ediyor / Sona erdi.
+- **Durum etiketi:** `CampusEvent.statusLabel(now)` → Yaklaşan / Devam ediyor / Sona erdi / İptal edildi.
 - **Arama:** `turkishSearchKey` hem aranan hem aranılan metni sadeleştirir ("Fotoğraf" → "fotograf").
 - **Doğrulama:** kurallar `utils/validators.dart` içinde; hata varsa mesaj, yoksa `null` döner.
 
-## 20. Dosyalar ve kimlerle konuştukları
+## 21. Dosyalar ve kimlerle konuştukları
 
 | Dosya | Görevi | İletişim |
 |---|---|---|
@@ -256,6 +272,9 @@ Kullanıcı vazgeçerse metot `false` döner, hata sayılmaz. İlk girişte prof
 | `screens/auth/forgot_password_screen.dart` | Sıfırlama e-postası | `AuthService` |
 | `screens/auth/verify_email_screen.dart` | Doğrulama ve bekleme süresi | `AuthService`, `AuthGate` (`onVerified`) |
 | `screens/auth/profile_form_screen.dart` | Profil tamamlama ve düzenleme | `AuthGate` (`onSave`) |
+| `screens/student/account_settings_screen.dart` | Giriş yöntemi, şifre, çıkış | `AuthGate`, `ChangePasswordScreen` |
+| `screens/student/change_password_screen.dart` | Şifre değiştirme | `AuthService` |
+| `models/favorites.dart`, `widgets/favorite_button.dart` | Favori listesi ve kalp düğmesi | `StudentShell`, etkinlik kartları |
 | `services/auth_service.dart` | Authentication işlemleri | Firebase Auth, Google Sign-In |
 | `services/profile_service.dart` | `users` okuma/yazma | Firestore, `UserProfile` |
 | `utils/validators.dart` | Form kuralları | Formlar |
@@ -265,7 +284,7 @@ Kullanıcı vazgeçerse metot `false` döner, hata sayılmaz. İlk girişte prof
 | `widgets/status_screen.dart` | Yükleme ve hata görünümü | `StartupScreen`, `AuthGate` |
 | `data/sample_clubs.dart`, `sample_events.dart` | Henüz örnek olan veriler | `AuthGate` → `StudentData` |
 
-## 21. Testler
+## 22. Testler
 
 Testler gerçek Firebase'e bağlanmaz. `test/fakes.dart` içindeki `FakeAuthService implements AuthService` gerçek servisin yerine geçer; `AuthGate` servisleri constructor ile aldığı için bu mümkün.
 
@@ -277,7 +296,7 @@ flutter test
 cd firestore_tests && npm install && npm test
 ```
 
-## 22. Hocanın sorabileceği 25 soru
+## 23. Hocanın sorabileceği 25 soru
 
 **1. Neden `ensureInitialized()` çağırıyorsunuz?**
 Firebase eklentisi telefonun yerel koduyla konuşur. Bu kanal `runApp` öncesinde kendiliğinden hazır olmayabilir.

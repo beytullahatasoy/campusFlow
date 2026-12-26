@@ -106,8 +106,9 @@ abstract final class AppTheme {
     ),
     chipTheme: ChipThemeData(
       backgroundColor: white,
-      selectedColor: navy,
-      checkmarkColor: white,
+      // Açık ton: seçili çipte koyu yazı okunaklı kalır.
+      selectedColor: navyTint,
+      checkmarkColor: navy,
       side: const BorderSide(color: border),
       shape: _controlShape,
     ),

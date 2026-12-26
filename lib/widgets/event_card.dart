@@ -68,8 +68,9 @@ class EventCard extends StatelessWidget {
     if (compact) {
       return AppCard(
         onTap: onTap,
+        action: favorite,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
+          padding: const EdgeInsets.all(14),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -78,10 +79,17 @@ class EventCard extends StatelessWidget {
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [title, const SizedBox(height: 4), details],
+                  children: [
+                    // Başlık sağ üstteki kalbin altına girmesin.
+                    Padding(
+                      padding: const EdgeInsets.only(right: 32),
+                      child: title,
+                    ),
+                    const SizedBox(height: 4),
+                    details,
+                  ],
                 ),
               ),
-              favorite,
             ],
           ),
         ),
@@ -90,43 +98,27 @@ class EventCard extends StatelessWidget {
 
     return AppCard(
       onTap: onTap,
+      action: favorite,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           EventArtwork(event.category),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 4, 16),
+            padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const SizedBox(height: 6),
-                          Text(
-                            EventCategory.labelOf(event.category),
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: AppTheme.red,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          title,
-                        ],
-                      ),
-                    ),
-                    favorite,
-                  ],
+                Text(
+                  EventCategory.labelOf(event.category),
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: AppTheme.red,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
+                const SizedBox(height: 4),
+                title,
                 const SizedBox(height: 6),
-                Padding(
-                  padding: const EdgeInsets.only(right: 12),
-                  child: details,
-                ),
+                details,
               ],
             ),
           ),
