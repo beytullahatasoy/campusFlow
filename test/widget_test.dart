@@ -153,10 +153,7 @@ void main() {
     await tester.tap(find.byTooltip('Favorilerden çıkar'));
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
-    expect(
-      find.textContaining('kalp simgesine dokunarak'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('kalp simgesine dokunarak'), findsOneWidget);
   });
 
   testWidgets('filters calendar days and keeps the selected view across tabs', (
