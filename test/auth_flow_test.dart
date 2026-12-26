@@ -106,7 +106,7 @@ void main() {
     tester,
   ) async {
     final auth = FakeAuthService(unverifiedUser);
-    final profiles = FakeProfileService(completeProfile());
+    final profiles = FakeProfileService(completeProfile())..tokenSource = auth;
     await _pump(tester, auth, profiles);
 
     expect(find.text('E-postanı doğrula'), findsOneWidget);
@@ -177,7 +177,7 @@ void main() {
 
     profiles.watchError = null;
     await _tap(tester, _button('Tekrar dene'));
-    expect(auth.tokenRefreshes, 1);
+    expect(auth.tokenRefreshes, 2);
     expect(find.byType(NavigationBar), findsOneWidget);
   });
 

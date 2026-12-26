@@ -65,6 +65,7 @@ void main() {
     }
     expect(validateFullName('Deniz Kaya'), isNull);
     expect(validateFullName('  Ayşe Nur Öztürk '), isNull);
+    expect(validateFullName('José García'), isNull);
   });
 
   testWidgets('clock updates while the app stays open', (tester) async {

@@ -86,16 +86,21 @@ class _AuthGateState extends State<AuthGate> {
     }
   }
 
-  Future<void> _retryProfile(String uid) async {
+  // Profil okunmadan önce token yenilenir: e-posta yeni doğrulandıysa eldeki
+  // eski token "doğrulanmamış" der ve güvenlik kuralları isteği reddeder.
+  Stream<UserProfile?> _openProfile(String uid) async* {
     try {
-      // Eski token "e-posta doğrulanmamış" diyor olabilir.
-      await _auth.refreshToken();
+      await _auth.refreshToken().timeout(const Duration(seconds: 8));
     } catch (error) {
+      // İnternet yoksa yine de profil akışı denenir.
       debugPrint('Token yenilenemedi: $error');
     }
-    if (!mounted || uid != _uid) return;
+    yield* _profiles.watch(uid);
+  }
+
+  void _retryProfile(String uid) {
     setState(() {
-      _profileStream = _profiles.watch(uid);
+      _profileStream = _openProfile(uid);
     });
   }
 
@@ -117,7 +122,7 @@ class _AuthGateState extends State<AuthGate> {
     }
 
     // Profil akışı yalnızca doğrulanmış kullanıcı için açılır ve saklanır.
-    _profileStream ??= _profiles.watch(user.uid);
+    _profileStream ??= _openProfile(user.uid);
 
     // StreamBuilder: profil belgesi değiştikçe ekran yeniden çizilir.
     return StreamBuilder<UserProfile?>(

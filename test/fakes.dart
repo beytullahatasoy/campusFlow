@@ -68,7 +68,12 @@ class FakeAuthService implements AuthService {
   @override
   Future<bool> checkEmailVerified() async {
     _call('checkEmailVerified');
-    if (verifiedOnServer) _user = verifiedUser;
+    if (verifiedOnServer) {
+      // Gerçek SDK gibi: kullanıcı akışı token yenilenmeden haber verebilir.
+      setUser(verifiedUser);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      await refreshToken();
+    }
     return verifiedOnServer;
   }
 
@@ -123,6 +128,8 @@ class FakeProfileService implements ProfileService {
   Object? watchError;
   Object? saveError;
   int watchCount = 0;
+  // Verilirse, gerçek kurallar gibi token yenilenmeden okumayı reddeder.
+  FakeAuthService? tokenSource;
   // true iken sunucudan hiç yanıt gelmez.
   bool silent = false;
   final _changes = StreamController<UserProfile?>.broadcast();
@@ -131,6 +138,12 @@ class FakeProfileService implements ProfileService {
   Stream<UserProfile?> watch(String uid) async* {
     watchCount++;
     if (watchError != null) throw watchError!;
+    if (tokenSource?.tokenRefreshes == 0) {
+      throw FirebaseException(
+        plugin: 'cloud_firestore',
+        code: 'permission-denied',
+      );
+    }
     if (!silent) yield saved;
     yield* _changes.stream;
   }

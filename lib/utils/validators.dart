@@ -1,7 +1,9 @@
 // Form alanlarının doğrulama kuralları. Her fonksiyon hata varsa mesajı,
 // değer geçerliyse null döndürür (TextFormField bu kuralı bekler).
 final _emailPattern = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$');
-final _namePart = RegExp(r"^[a-zA-ZçÇğĞıİöÖşŞüÜâÂîÎûÛ.'-]+$");
+// \p{L} her alfabedeki harfi kapsar (ç, ğ, é, ...); rakam ve simge içermez.
+final _namePart = RegExp(r"^[\p{L}\p{M}.'’-]+$", unicode: true);
+final _letter = RegExp(r'\p{L}', unicode: true);
 
 const minPasswordLength = 8;
 
@@ -37,7 +39,10 @@ String? validateFullName(String? value) {
   if (name.isEmpty) return 'Ad soyad alanını doldur.';
   if (name.length > 80) return 'Ad soyad en fazla 80 karakter olabilir.';
   final parts = name.split(RegExp(r'\s+'));
-  if (parts.length < 2 || !parts.every(_namePart.hasMatch)) {
+  final valid = parts.every(
+    (part) => _namePart.hasMatch(part) && _letter.hasMatch(part),
+  );
+  if (parts.length < 2 || !valid) {
     return 'Adını ve soyadını harflerle yaz.';
   }
   return null;
