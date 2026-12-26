@@ -1,10 +1,11 @@
-import 'package:campus_flow/data/sample_student_data.dart';
 import 'package:campus_flow/data/student_data.dart';
 import 'package:campus_flow/models/campus_event.dart';
 import 'package:campus_flow/models/club.dart';
 import 'package:campus_flow/models/user_profile.dart';
 import 'package:campus_flow/utils/campus_date.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'sample_student_data.dart';
 
 void main() {
   test('keeps document identifiers separate and preserves map fields', () {

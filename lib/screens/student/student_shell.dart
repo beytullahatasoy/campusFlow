@@ -35,6 +35,8 @@ class StudentShell extends StatefulWidget {
   const StudentShell({
     required this.data,
     this.clock = DateTime.now,
+    this.onEditProfile,
+    this.onSignOut,
     super.key,
   });
 
@@ -42,6 +44,8 @@ class StudentShell extends StatefulWidget {
 
   // Şu anki zamanı veren fonksiyon. Testlerde sabit bir saat verilebilir.
   final DateTime Function() clock;
+  final VoidCallback? onEditProfile;
+  final VoidCallback? onSignOut;
 
   @override
   State<StudentShell> createState() => _StudentShellState();
@@ -191,7 +195,12 @@ class _StudentShellState extends State<StudentShell> {
               shortcutRevision: _shortcutRevision,
             ),
             EventCalendarScreen(data: data, now: now, onEvent: _openEvent),
-            StudentProfileScreen(data: data, onCollection: _openCollection),
+            StudentProfileScreen(
+              data: data,
+              onCollection: _openCollection,
+              onEditProfile: widget.onEditProfile,
+              onSignOut: widget.onSignOut,
+            ),
           ],
         ),
       ),

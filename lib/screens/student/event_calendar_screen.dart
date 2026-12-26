@@ -138,7 +138,7 @@ class _EventCalendarScreenState extends State<EventCalendarScreen> {
               if (events.isEmpty)
                 EmptyState(
                   message: _registeredOnly
-                      ? 'Bu gün için örnek katılımın yok.'
+                      ? 'Bu gün için katılımın yok.'
                       : 'Bu gün için etkinlik bulunmuyor.',
                   icon: Icons.event_busy_outlined,
                 )

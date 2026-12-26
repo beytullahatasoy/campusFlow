@@ -5,6 +5,7 @@ class AppButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.outlined = false,
+    this.loading = false,
     super.key,
   });
 
@@ -12,11 +13,23 @@ class AppButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool outlined;
 
+  // İşlem sürerken buton kapanır ve dönen bir gösterge çıkar.
+  final bool loading;
+
   @override
   Widget build(BuildContext context) {
-    final text = Text(label, textAlign: TextAlign.center);
+    final child = loading
+        ? const SizedBox.square(
+            dimension: 20,
+            child: CircularProgressIndicator(
+              strokeWidth: 2.5,
+              semanticsLabel: 'Yükleniyor',
+            ),
+          )
+        : Text(label, textAlign: TextAlign.center);
+    final action = loading ? null : onPressed;
     return outlined
-        ? OutlinedButton(onPressed: onPressed, child: text)
-        : FilledButton(onPressed: onPressed, child: text);
+        ? OutlinedButton(onPressed: action, child: child)
+        : FilledButton(onPressed: action, child: child);
   }
 }

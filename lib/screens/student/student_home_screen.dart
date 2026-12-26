@@ -44,7 +44,12 @@ class StudentHomeScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _CampusBanner(onBrowse: () => onBrowseEvents(null)),
-          const SizedBox(height: 20),
+          const SizedBox(height: 12),
+          const Text(
+            'Etkinlik ve topluluk bilgileri şimdilik örnek veridir.',
+            style: TextStyle(color: AppTheme.muted),
+          ),
+          const SizedBox(height: 12),
           if (categories.isNotEmpty)
             Wrap(
               spacing: 8,

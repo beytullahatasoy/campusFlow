@@ -1,11 +1,13 @@
-import 'package:campus_flow/data/sample_student_data.dart';
 import 'package:campus_flow/data/student_data.dart';
 import 'package:campus_flow/main.dart';
 import 'package:campus_flow/models/campus_event.dart';
+import 'package:campus_flow/screens/student/student_shell.dart';
 import 'package:campus_flow/utils/turkish_search.dart';
 import 'package:campus_flow/utils/validators.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'sample_student_data.dart';
 
 final _start = DateTime.utc(2027, 3, 11, 12);
 
@@ -68,7 +70,9 @@ void main() {
   testWidgets('clock updates while the app stays open', (tester) async {
     var now = _start.subtract(const Duration(minutes: 1));
     await tester.pumpWidget(
-      CampusFlowApp(clock: () => now, studentData: _dataWith(_event())),
+      CampusFlowApp(
+        home: StudentShell(data: _dataWith(_event()), clock: () => now),
+      ),
     );
     await tester.ensureVisible(find.text('Deneme Etkinliği'));
     await tester.tap(find.text('Deneme Etkinliği'));
@@ -93,7 +97,15 @@ void main() {
   });
 
   testWidgets('event search finds club names and descriptions', (tester) async {
-    await tester.pumpWidget(CampusFlowApp(clock: () => _start));
+    await tester.pumpWidget(
+      CampusFlowApp(
+        home: StudentShell(
+          data: sampleStudentData(_start),
+          clock: () => _start,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.byType(NavigationDestination).at(2));
     await tester.pumpAndSettle();
 

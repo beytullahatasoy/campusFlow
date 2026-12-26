@@ -1,0 +1,149 @@
+import 'package:flutter/material.dart';
+
+import '../../models/user_profile.dart';
+import '../../utils/error_messages.dart';
+import '../../utils/validators.dart';
+import '../../widgets/app_button.dart';
+import '../../widgets/app_text_field.dart';
+import '../../widgets/auth_page.dart';
+
+// Hem ilk girişte profil tamamlama hem de profil düzenleme için kullanılır.
+class ProfileFormScreen extends StatefulWidget {
+  const ProfileFormScreen({
+    required this.profile,
+    required this.onSave,
+    this.onSignOut,
+    super.key,
+  });
+
+  final UserProfile profile;
+  final Future<void> Function(UserProfile profile) onSave;
+
+  // Yalnızca profil tamamlama ekranında verilir.
+  final VoidCallback? onSignOut;
+
+  @override
+  State<ProfileFormScreen> createState() => _ProfileFormScreenState();
+}
+
+class _ProfileFormScreenState extends State<ProfileFormScreen> {
+  final _formKey = GlobalKey<FormState>();
+  late final _name = TextEditingController(text: widget.profile.displayName);
+  late final _department = TextEditingController(
+    text: widget.profile.department,
+  );
+  late final _interests = TextEditingController(
+    text: widget.profile.interests.join(', '),
+  );
+  late int? _year = UserProfile.years.contains(widget.profile.year)
+      ? widget.profile.year
+      : null;
+  bool _busy = false;
+  String? _error;
+
+  bool get _isCompletion => widget.onSignOut != null;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _department.dispose();
+    _interests.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_busy || !_formKey.currentState!.validate()) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.onSave(
+        UserProfile(
+          uid: widget.profile.uid,
+          email: widget.profile.email,
+          displayName: _name.text.trim(),
+          department: _department.text.trim(),
+          year: _year!,
+          interests: parseInterests(_interests.text),
+          createdAt: widget.profile.createdAt,
+        ),
+      );
+      // Tamamlama ekranını AuthGate kendiliğinden değiştirir.
+      if (mounted && !_isCompletion) Navigator.of(context).pop();
+    } catch (error) {
+      // Form dolu kalır; kullanıcı aynı düğmeyle tekrar deneyebilir.
+      if (mounted) setState(() => _error = errorMessage(error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AuthPage(
+      title: _isCompletion ? 'Profilini tamamla' : 'Profili düzenle',
+      description: '${widget.profile.email} · ${UserProfile.universityName}',
+      children: [
+        Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AppTextField(
+                label: 'Ad soyad',
+                controller: _name,
+                enabled: !_busy,
+                textInputAction: TextInputAction.next,
+                validator: validateFullName,
+              ),
+              const SizedBox(height: 16),
+              AppTextField(
+                label: 'Bölüm',
+                controller: _department,
+                enabled: !_busy,
+                textInputAction: TextInputAction.next,
+                validator: validateDepartment,
+              ),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<int>(
+                initialValue: _year,
+                // Dar ekranda ve büyük yazıda taşmaması için.
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Sınıf'),
+                items: [
+                  for (final year in UserProfile.years)
+                    DropdownMenuItem(
+                      value: year,
+                      child: Text(UserProfile.yearName(year)),
+                    ),
+                ],
+                onChanged: _busy ? null : (year) => _year = year,
+                validator: (year) => year == null ? 'Sınıfını seç.' : null,
+              ),
+              const SizedBox(height: 16),
+              AppTextField(
+                label: 'İlgi alanları (isteğe bağlı)',
+                controller: _interests,
+                enabled: !_busy,
+                textCapitalization: TextCapitalization.sentences,
+                helperText: 'Virgülle ayır: Mobil geliştirme, Voleybol',
+                validator: validateInterests,
+              ),
+              const SizedBox(height: 20),
+              AppButton(label: 'Kaydet', loading: _busy, onPressed: _save),
+              FormMessage(_error),
+              if (_isCompletion) ...[
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: _busy ? null : widget.onSignOut,
+                  child: const Text('Çıkış yap'),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

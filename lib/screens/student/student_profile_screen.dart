@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../../data/student_data.dart';
 import '../../models/campus_event.dart';
 import '../../models/club.dart';
+import '../../models/user_profile.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_button.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/club_card.dart';
 import '../../widgets/empty_state.dart';
@@ -25,11 +27,15 @@ class StudentProfileScreen extends StatelessWidget {
   const StudentProfileScreen({
     required this.data,
     required this.onCollection,
+    this.onEditProfile,
+    this.onSignOut,
     super.key,
   });
 
   final StudentData data;
   final ValueChanged<StudentCollection> onCollection;
+  final VoidCallback? onEditProfile;
+  final VoidCallback? onSignOut;
 
   @override
   Widget build(BuildContext context) {
@@ -54,11 +60,13 @@ class StudentProfileScreen extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              '${profile.department} · ${profile.year}. sınıf',
+              '${profile.department} · ${UserProfile.yearName(profile.year)}',
               style: const TextStyle(color: AppTheme.muted),
             ),
             const SizedBox(height: 5),
-            const Text('Kütahya Dumlupınar Üniversitesi'),
+            Text(profile.university),
+            const SizedBox(height: 5),
+            Text(profile.email, style: const TextStyle(color: AppTheme.muted)),
             if (profile.interests.isNotEmpty) ...[
               const SizedBox(height: 20),
               const Text(
@@ -77,6 +85,27 @@ class StudentProfileScreen extends StatelessWidget {
                       side: const BorderSide(color: AppTheme.border),
                     ),
                 ],
+              ),
+            ],
+            if (onEditProfile != null) ...[
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                child: AppButton(
+                  label: 'Profili düzenle',
+                  onPressed: onEditProfile,
+                ),
+              ),
+            ],
+            if (onSignOut != null) ...[
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: AppButton(
+                  label: 'Çıkış yap',
+                  outlined: true,
+                  onPressed: onSignOut,
+                ),
               ),
             ],
           ],
@@ -106,7 +135,7 @@ class StudentProfileScreen extends StatelessWidget {
 
     return StudentPage(
       title: 'Profil',
-      description: 'Örnek öğrenci profili',
+      description: 'Hesap bilgilerin',
       child: LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxWidth < 720) {
@@ -157,21 +186,22 @@ class ProfileCollectionScreen extends StatelessWidget {
             data.clubs
                 .where((club) => data.joinedClubIds.contains(club.id))
                 .map((club) => ClubCard(club: club, onTap: () => onClub(club))),
-            'Örnek profilde topluluk üyeliği yok.',
+            'Topluluk üyeliği henüz açılmadı.',
           ),
           StudentCollection.registrations => _events(
             data.registeredEventIds,
-            'Örnek profilde etkinlik katılımı yok.',
+            'Etkinlik kaydı henüz açılmadı.',
           ),
           StudentCollection.favorites => ValueListenableBuilder<Set<String>>(
             valueListenable: favorites,
             builder: (context, ids, _) => _events(
               ids,
-              'Bir etkinliğin detayından favorilerine ekleyebilirsin.',
+              'Bir etkinliğin detayından favorilerine ekleyebilirsin. Favoriler '
+              'şimdilik uygulama kapanınca silinir.',
             ),
           ),
           StudentCollection.tasks => const EmptyState(
-            message: 'Örnek profile atanmış görev yok.',
+            message: 'Görev takibi henüz açılmadı.',
             icon: Icons.checklist_rounded,
           ),
         },

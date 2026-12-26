@@ -1,0 +1,187 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../../data/sample_clubs.dart';
+import '../../data/sample_events.dart';
+import '../../data/student_data.dart';
+import '../../models/user_profile.dart';
+import '../../services/auth_service.dart';
+import '../../services/profile_service.dart';
+import '../../utils/error_messages.dart';
+import '../../widgets/status_screen.dart';
+import '../student/student_shell.dart';
+import 'login_screen.dart';
+import 'profile_form_screen.dart';
+import 'verify_email_screen.dart';
+
+// Uygulamanın kapısı. Kullanıcının durumuna göre hangi ekranın açılacağına
+// yalnızca burada karar verilir.
+class AuthGate extends StatefulWidget {
+  const AuthGate({
+    this.authService,
+    this.profileService,
+    this.clock = DateTime.now,
+    super.key,
+  });
+
+  // Testlerde sahte servisler verilir; uygulamada boş bırakılır.
+  final AuthService? authService;
+  final ProfileService? profileService;
+  final DateTime Function() clock;
+
+  @override
+  State<AuthGate> createState() => _AuthGateState();
+}
+
+class _AuthGateState extends State<AuthGate> {
+  late final AuthService _auth = widget.authService ?? AuthService();
+  late final ProfileService _profiles =
+      widget.profileService ?? ProfileService();
+
+  // Topluluk ve etkinlikler henüz örnek veridir.
+  late final _clubs = sampleClubs();
+  late final _events = sampleEvents(widget.clock());
+
+  StreamSubscription<AuthUser?>? _subscription;
+  Stream<UserProfile?>? _profileStream;
+  String? _uid;
+  bool _ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _subscription = _auth.userChanges.listen(_onUserChanged);
+  }
+
+  @override
+  void dispose() {
+    _subscription?.cancel();
+    super.dispose();
+  }
+
+  void _onUserChanged(AuthUser? user) {
+    final changed = user?.uid != _uid;
+    // Kullanıcı değiştiyse üstte açık kalan sayfalar kapatılır. Böylece çıkış
+    // yapan biri geri tuşuyla korumalı ekranlara dönemez.
+    if (_ready && changed) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    }
+    setState(() {
+      _ready = true;
+      if (changed) {
+        _uid = user?.uid;
+        _profileStream = null;
+      }
+    });
+  }
+
+  Future<void> _signOut() async {
+    try {
+      await _auth.signOut();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(errorMessage(error))));
+    }
+  }
+
+  Future<void> _retryProfile(String uid) async {
+    try {
+      // Eski token "e-posta doğrulanmamış" diyor olabilir.
+      await _auth.refreshToken();
+    } catch (error) {
+      debugPrint('Token yenilenemedi: $error');
+    }
+    if (!mounted || uid != _uid) return;
+    setState(() {
+      _profileStream = _profiles.watch(uid);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_ready) return const StatusScreen(loading: true);
+
+    final user = _auth.currentUser;
+    if (user == null) return LoginScreen(authService: _auth);
+
+    if (!user.emailVerified) {
+      return VerifyEmailScreen(
+        key: ValueKey(user.uid),
+        authService: _auth,
+        email: user.email,
+        onVerified: () => setState(() {}),
+        onSignOut: _signOut,
+      );
+    }
+
+    // Profil akışı yalnızca doğrulanmış kullanıcı için açılır ve saklanır.
+    _profileStream ??= _profiles.watch(user.uid);
+
+    // StreamBuilder: profil belgesi değiştikçe ekran yeniden çizilir.
+    return StreamBuilder<UserProfile?>(
+      key: ValueKey(user.uid),
+      stream: _profileStream,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return SlowLoadingScreen(
+            onRetry: () => _retryProfile(user.uid),
+            onSignOut: _signOut,
+          );
+        }
+        if (snapshot.hasError) {
+          return StatusScreen(
+            message: errorMessage(snapshot.error!),
+            onRetry: () => _retryProfile(user.uid),
+            onSignOut: _signOut,
+          );
+        }
+
+        final saved = snapshot.data;
+        if (saved == null || !saved.isComplete) {
+          return ProfileFormScreen(
+            key: ValueKey('complete-${user.uid}'),
+            profile: _formProfile(user, saved),
+            onSave: _profiles.save,
+            onSignOut: _signOut,
+          );
+        }
+
+        return StudentShell(
+          key: ValueKey(user.uid),
+          clock: widget.clock,
+          data: StudentData(clubs: _clubs, events: _events, profile: saved),
+          onEditProfile: () => _editProfile(user, saved),
+          onSignOut: _signOut,
+        );
+      },
+    );
+  }
+
+  // Forma, varsa kayıtlı bilgiler; yoksa hesaptaki ad yazılır. E-posta her
+  // zaman oturumdaki adrestir.
+  UserProfile _formProfile(AuthUser user, UserProfile? saved) {
+    final savedName = saved?.displayName ?? '';
+    return UserProfile(
+      uid: user.uid,
+      email: user.email,
+      displayName: savedName.isNotEmpty ? savedName : user.displayName ?? '',
+      department: saved?.department ?? '',
+      year: saved?.year ?? -1,
+      interests: saved?.interests ?? const [],
+      createdAt: saved?.createdAt,
+    );
+  }
+
+  void _editProfile(AuthUser user, UserProfile saved) {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => ProfileFormScreen(
+          profile: _formProfile(user, saved),
+          onSave: _profiles.save,
+        ),
+      ),
+    );
+  }
+}
