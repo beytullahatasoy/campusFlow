@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "1059433293592",
+    "project_id": "campusflow-71202",
+    "storage_bucket": "campusflow-71202.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1059433293592:android:68a406a100f5ec37af206d",
+        "android_client_info": {
+          "package_name": "edu.dpu.campus_flow"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1059433293592-mrqe0r7piaj51kvlkhc4qm56coopnpgm.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "edu.dpu.campus_flow",
+            "certificate_hash": "639816cfa18f7aeb1b172c2d5bc98d970c5abb24"
+          }
+        },
+        {
+          "client_id": "1059433293592-75cukmdpg09vg70cs1j15hca6s9s9hrs.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCpYiAEBxTKHHOghBiRq5hIFdgziAHLjlo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1059433293592-75cukmdpg09vg70cs1j15hca6s9s9hrs.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
