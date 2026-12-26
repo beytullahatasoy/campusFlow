@@ -123,13 +123,15 @@ class FakeProfileService implements ProfileService {
   Object? watchError;
   Object? saveError;
   int watchCount = 0;
+  // true iken sunucudan hiç yanıt gelmez.
+  bool silent = false;
   final _changes = StreamController<UserProfile?>.broadcast();
 
   @override
   Stream<UserProfile?> watch(String uid) async* {
     watchCount++;
     if (watchError != null) throw watchError!;
-    yield saved;
+    if (!silent) yield saved;
     yield* _changes.stream;
   }
 

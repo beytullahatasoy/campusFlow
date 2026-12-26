@@ -181,6 +181,28 @@ void main() {
     expect(find.byType(NavigationBar), findsOneWidget);
   });
 
+  testWidgets('no server answer never opens the completion form', (
+    tester,
+  ) async {
+    final auth = FakeAuthService(verifiedUser);
+    final profiles = FakeProfileService(completeProfile())..silent = true;
+    await tester.pumpWidget(
+      CampusFlowApp(
+        home: AuthGate(authService: auth, profileService: profiles),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 10));
+
+    expect(find.textContaining('Profil bekleniyor'), findsOneWidget);
+    expect(find.text('Profilini tamamla'), findsNothing);
+
+    profiles.silent = false;
+    await tester.tap(find.text('Tekrar dene'));
+    await tester.pumpAndSettle();
+    expect(find.byType(NavigationBar), findsOneWidget);
+  });
+
   testWidgets('shows the real profile and updates it after editing', (
     tester,
   ) async {
