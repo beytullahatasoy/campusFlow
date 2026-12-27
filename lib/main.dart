@@ -12,12 +12,23 @@ import 'theme/app_theme.dart';
 // --dart-define=USE_FIREBASE_EMULATOR=true verilirse gerçek proje yerine
 // bilgisayarda çalışan Firebase Emulator kullanılır.
 const _useEmulator = bool.fromEnvironment('USE_FIREBASE_EMULATOR');
+const _authEmulatorPort = int.fromEnvironment(
+  'FIREBASE_AUTH_EMULATOR_PORT',
+  defaultValue: 9099,
+);
+const _firestoreEmulatorPort = int.fromEnvironment(
+  'FIREBASE_FIRESTORE_EMULATOR_PORT',
+  defaultValue: 8080,
+);
 
 Future<void> initializeFirebase() async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   if (_useEmulator) {
-    await FirebaseAuth.instance.useAuthEmulator('localhost', 9099);
-    FirebaseFirestore.instance.useFirestoreEmulator('localhost', 8080);
+    await FirebaseAuth.instance.useAuthEmulator('localhost', _authEmulatorPort);
+    FirebaseFirestore.instance.useFirestoreEmulator(
+      'localhost',
+      _firestoreEmulatorPort,
+    );
   }
 }
 
@@ -26,7 +37,10 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(
     const CampusFlowApp(
-      home: StartupScreen(initialize: initializeFirebase, child: AuthGate()),
+      home: StartupScreen(
+        initialize: initializeFirebase,
+        child: AuthGate(useAuthEmulator: _useEmulator),
+      ),
     ),
   );
 }

@@ -6,13 +6,17 @@ import '../../data/student_data.dart';
 import '../../models/campus_event.dart';
 import '../../models/club.dart';
 import '../../models/favorites.dart';
+import '../../services/club_service.dart';
+import '../../services/membership_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/brand_mark.dart';
+import '../manager/club_members_screen.dart';
 import 'club_detail_screen.dart';
 import 'club_list_screen.dart';
 import 'event_calendar_screen.dart';
 import 'event_detail_screen.dart';
 import 'event_list_screen.dart';
+import 'my_clubs_screen.dart';
 import 'student_home_screen.dart';
 import 'student_profile_screen.dart';
 
@@ -41,6 +45,11 @@ class StudentShell extends StatefulWidget {
     this.onEditProfile,
     this.onOpenSettings,
     this.onSignOut,
+    this.clubService,
+    this.membershipService,
+    this.clubsLoading = false,
+    this.clubsError,
+    this.onRetryClubs,
     super.key,
   });
 
@@ -52,6 +61,11 @@ class StudentShell extends StatefulWidget {
   final VoidCallback? onEditProfile;
   final VoidCallback? onOpenSettings;
   final VoidCallback? onSignOut;
+  final ClubService? clubService;
+  final MembershipService? membershipService;
+  final bool clubsLoading;
+  final Object? clubsError;
+  final VoidCallback? onRetryClubs;
 
   @override
   State<StudentShell> createState() => _StudentShellState();
@@ -144,12 +158,43 @@ class _StudentShellState extends State<StudentShell> {
           now: now,
           favorites: _favorites,
           onEvent: _openEvent,
+          clubService: widget.clubService,
+          membershipService: widget.membershipService,
+          profile: widget.data.profile,
+          onManage: _manageClub,
         ),
       ),
     );
   }
 
+  void _manageClub(Club club) {
+    final clubs = widget.clubService;
+    final memberships = widget.membershipService;
+    if (clubs == null || memberships == null) return;
+    _push(
+      'manage:${club.id}',
+      (_) =>
+          ClubMembersScreen(club: club, clubs: clubs, memberships: memberships),
+    );
+  }
+
   void _openCollection(StudentCollection collection) {
+    final clubs = widget.clubService;
+    final memberships = widget.membershipService;
+    if (collection == StudentCollection.clubs &&
+        clubs != null &&
+        memberships != null) {
+      _push(
+        'collection:${collection.name}',
+        (_) => MyClubsScreen(
+          userId: widget.data.profile.uid,
+          clubs: clubs,
+          memberships: memberships,
+          onClub: _openClub,
+        ),
+      );
+      return;
+    }
     _push(
       'collection:${collection.name}',
       (_) => ValueListenableBuilder<DateTime>(
@@ -184,13 +229,22 @@ class _StudentShellState extends State<StudentShell> {
             now: now,
             favorites: _favorites,
             photoUrl: widget.photoUrl,
+            clubsLoading: widget.clubsLoading,
+            clubsError: widget.clubsError,
+            onRetryClubs: widget.onRetryClubs,
             onEvent: _openEvent,
             onClub: _openClub,
             onBrowseEvents: _browseEvents,
             onBrowseClubs: () => _selectTab(_StudentTab.clubs),
             onOpenProfile: () => _selectTab(_StudentTab.profile),
           ),
-          ClubListScreen(clubs: data.clubs, onClub: _openClub),
+          ClubListScreen(
+            clubs: data.clubs,
+            onClub: _openClub,
+            loading: widget.clubsLoading,
+            error: widget.clubsError,
+            onRetry: widget.onRetryClubs,
+          ),
           EventListScreen(
             data: data,
             now: now,

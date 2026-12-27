@@ -12,11 +12,14 @@ import {
   doc,
   getDoc,
   getDocs,
+  query,
   serverTimestamp,
   setDoc,
   Timestamp,
   updateDoc,
+  where,
 } from 'firebase/firestore';
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before, beforeEach, test } from 'node:test';
 
@@ -136,8 +139,6 @@ test('a hand made document without createdAt can be completed once', async () =>
 
 test('other collections stay closed, even for verified users', async () => {
   for (const path of [
-    'clubs/yazilim',
-    'memberships/yazilim_ayse',
     'events/e1',
     'registrations/e1_ayse',
     'users/ayse/favorites/e1',
@@ -147,4 +148,124 @@ test('other collections stay closed, even for verified users', async () => {
     await assertFails(getDoc(doc(as('ayse'), path)));
     await assertFails(setDoc(doc(as('ayse'), path), { a: 1 }));
   }
+});
+
+async function seedClubs() {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await Promise.all([
+      setDoc(doc(db, 'clubs/yazilim'), {
+        name: 'Yazılım Topluluğu', category: 'technology',
+        description: 'Atölyeler', contact: 'yazilim@example.org',
+        adminUids: ['yoneticiA'], logoUrl: null,
+      }),
+      setDoc(doc(db, 'clubs/fotograf'), {
+        name: 'Fotoğraf Topluluğu', category: 'arts',
+        description: 'Fotoğraf yürüyüşleri', contact: 'fotograf@example.org',
+        adminUids: ['yoneticiB'], logoUrl: null,
+      }),
+    ]);
+  });
+}
+
+const membership = (changes = {}) => ({
+  clubId: 'yazilim', userId: 'ayse', displayName: 'Ayşe Yılmaz',
+  status: 'pending', createdAt: serverTimestamp(), ...changes,
+});
+const application = (uid, id = 'yazilim_ayse') => doc(as(uid), 'memberships', id);
+const memberQuery = (uid, field, value) =>
+  query(collection(as(uid), 'memberships'), where(field, '==', value));
+
+test('verified users browse clubs, while only the assigned manager edits profile fields', async () => {
+  await seedClubs();
+  const own = doc(as('yoneticiA'), 'clubs/yazilim');
+  await assertSucceeds(getDocs(collection(as('ayse'), 'clubs')));
+  await assertFails(getDocs(collection(env.unauthenticatedContext().firestore(), 'clubs')));
+  await assertFails(getDoc(doc(as('ayse', { email_verified: false }), 'clubs/yazilim')));
+  await assertSucceeds(updateDoc(own, {
+    description: 'Yeni açıklama', contact: 'yeni@example.org',
+  }));
+  await assertFails(updateDoc(own, { adminUids: ['ayse'] }));
+  await assertFails(updateDoc(own, { name: 'Başka ad' }));
+  await assertFails(updateDoc(own, { contact: '  ' }));
+  await assertFails(updateDoc(own, { description: 'a'.repeat(1001) }));
+  await assertFails(updateDoc(doc(as('yoneticiB'), 'clubs/yazilim'), { contact: 'b' }));
+  await assertFails(updateDoc(doc(as('ayse'), 'clubs/yazilim'), { contact: 'a' }));
+  await assertFails(setDoc(doc(as('yoneticiA'), 'clubs/yeni'), { adminUids: ['yoneticiA'] }));
+  await assertFails(deleteDoc(own));
+});
+
+test('applications require verified ownership, a real club, fixed ID and profile name', async () => {
+  await seedClubs();
+  await createOwn();
+  const own = application('ayse');
+  await assertFails(setDoc(own, membership({ userId: 'mehmet' })));
+  await assertFails(setDoc(own, membership({ displayName: 'Başkasının adı' })));
+  await assertFails(setDoc(own, membership({ email })));
+  await assertFails(setDoc(own, membership({ status: 'approved' })));
+  await assertFails(setDoc(own, membership({ createdAt: Timestamp.fromMillis(0) })));
+  await assertFails(setDoc(application('ayse', 'yanlis'), membership()));
+  await assertFails(setDoc(application('ayse', 'bilinmeyen_ayse'), membership({ clubId: 'bilinmeyen' })));
+  await assertFails(setDoc(application('mehmet', 'yazilim_mehmet'), membership({ userId: 'mehmet' })));
+  await assertFails(setDoc(doc(as('ayse', { email_verified: false }), 'memberships/yazilim_ayse'), membership()));
+  await assertSucceeds(setDoc(own, membership()));
+  await assertFails(setDoc(own, membership()));
+  await assertFails(deleteDoc(own));
+});
+
+test('only one of two simultaneous applications can create the same membership', async () => {
+  await seedClubs();
+  await createOwn();
+  const results = await Promise.allSettled([
+    setDoc(application('ayse'), membership()),
+    setDoc(application('ayse'), membership()),
+  ]);
+  assert.equal(results.filter((result) => result.status === 'fulfilled').length, 1);
+  const failure = results.find((result) => result.status === 'rejected');
+  assert.equal(failure.reason.code, 'permission-denied');
+  const snapshot = await assertSucceeds(getDocs(memberQuery('ayse', 'userId', 'ayse')));
+  assert.equal(snapshot.size, 1);
+});
+
+test('student and manager queries are limited to own memberships and assigned club', async () => {
+  await seedClubs();
+  await createOwn();
+  await assertSucceeds(setDoc(application('ayse'), membership()));
+  await assertSucceeds(setDoc(application('ayse', 'fotograf_ayse'), membership({ clubId: 'fotograf' })));
+  assert.equal((await assertSucceeds(getDocs(memberQuery('ayse', 'userId', 'ayse')))).size, 2);
+  assert.equal((await assertSucceeds(getDocs(memberQuery('yoneticiA', 'clubId', 'yazilim')))).size, 1);
+  assert.equal((await assertSucceeds(getDocs(memberQuery('yoneticiB', 'clubId', 'fotograf')))).size, 1);
+  await assertFails(getDocs(memberQuery('yoneticiA', 'clubId', 'fotograf')));
+  await assertFails(getDocs(memberQuery('yoneticiB', 'clubId', 'yazilim')));
+  await assertFails(getDocs(memberQuery('mehmet', 'userId', 'ayse')));
+  await assertFails(getDocs(collection(as('yoneticiA'), 'memberships')));
+  await assertFails(getDoc(application('mehmet')));
+  await assertFails(getDoc(application('yoneticiB')));
+  await assertFails(getDoc(doc(as('ayse', { email_verified: false }), 'memberships/yazilim_ayse')));
+});
+
+test('the assigned manager can reject, approve and remove; the owner can reapply', async () => {
+  await seedClubs();
+  await createOwn();
+  const own = application('ayse');
+  const admin = application('yoneticiA');
+  await assertSucceeds(setDoc(own, membership()));
+  const original = (await getDoc(own)).data();
+  await assertFails(updateDoc(own, { status: 'approved' }));
+  await assertFails(updateDoc(own, { status: 'pending' }));
+  await assertFails(updateDoc(application('yoneticiB'), { status: 'approved' }));
+  await assertFails(updateDoc(admin, { status: 'removed' }));
+  await assertFails(updateDoc(admin, { status: 'approved', displayName: 'Başka ad' }));
+  await assertSucceeds(updateDoc(admin, { status: 'rejected' }));
+  await assertFails(updateDoc(admin, { status: 'approved' }));
+  await assertSucceeds(updateDoc(own, { status: 'pending' }));
+  await assertSucceeds(updateDoc(admin, { status: 'approved' }));
+  await assertFails(updateDoc(own, { status: 'pending' }));
+  await assertFails(updateDoc(own, { status: 'removed' }));
+  await assertSucceeds(updateDoc(admin, { status: 'removed' }));
+  await assertSucceeds(updateDoc(own, { status: 'pending' }));
+  const current = (await getDoc(own)).data();
+  assert.equal(current.status, 'pending');
+  assert.ok(current.createdAt.isEqual(original.createdAt));
+  assert.equal(current.displayName, original.displayName);
 });

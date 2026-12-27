@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../services/auth_service.dart';
@@ -10,14 +11,18 @@ import '../../widgets/auth_page.dart';
 class VerifyEmailScreen extends StatefulWidget {
   const VerifyEmailScreen({
     required this.authService,
+    required this.uid,
     required this.email,
+    required this.useAuthEmulator,
     required this.onVerified,
     required this.onSignOut,
     super.key,
   });
 
   final AuthService authService;
+  final String uid;
   final String email;
+  final bool useAuthEmulator;
   final VoidCallback onVerified;
   final VoidCallback onSignOut;
 
@@ -52,16 +57,25 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
   }
 
   Future<void> _send() async {
-    if (_sending || _secondsLeft > 0) return;
+    if (_sending || _checking || _secondsLeft > 0) return;
     setState(() {
       _sending = true;
       _message = null;
     });
     try {
-      await widget.authService.sendEmailVerification();
+      await widget.authService.sendEmailVerification(widget.uid);
       if (!mounted) return;
       _startWaiting();
-      _show('Doğrulama bağlantısı gönderildi.', failed: false);
+      _show(
+        widget.useAuthEmulator
+            ? 'Bağlantı hazır. Firebase emülatörü terminalini kontrol et.'
+            : 'Doğrulama e-postası istendi. Gelen kutunu kontrol et.',
+        failed: false,
+      );
+    } on FirebaseAuthException catch (error) {
+      if (!mounted) return;
+      if (error.code == 'too-many-requests') _startWaiting();
+      _show(errorMessage(error));
     } catch (error) {
       if (mounted) _show(errorMessage(error));
     } finally {
@@ -80,13 +94,13 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
   }
 
   Future<void> _check() async {
-    if (_checking) return;
+    if (_checking || _sending) return;
     setState(() {
       _checking = true;
       _message = null;
     });
     try {
-      final verified = await widget.authService.checkEmailVerified();
+      final verified = await widget.authService.checkEmailVerified(widget.uid);
       if (!mounted) return;
       if (verified) {
         widget.onVerified();
@@ -111,14 +125,17 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
   Widget build(BuildContext context) {
     return AuthPage(
       title: 'E-postanı doğrula',
-      description:
-          '${widget.email} adresine gelen doğrulama bağlantısına tıkla, sonra '
-          'buraya dön. İstenmeyen klasörünü de kontrol et.',
+      description: widget.useAuthEmulator
+          ? 'Yerel Firebase emülatörü e-posta göndermez. ${widget.email} için '
+                'emülatör terminalindeki doğrulama bağlantısını bilgisayarın '
+                'tarayıcısında aç, sonra buraya dön.'
+          : '${widget.email} adresine gelen doğrulama bağlantısına tıkla, sonra '
+                'buraya dön. İstenmeyen klasörünü de kontrol et.',
       children: [
         AppButton(
           label: 'E-postamı doğruladım',
           loading: _checking,
-          onPressed: _check,
+          onPressed: _sending || _checking ? null : _check,
         ),
         const SizedBox(height: 8),
         AppButton(
@@ -127,7 +144,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
               : 'Bağlantıyı tekrar gönder',
           outlined: true,
           loading: _sending,
-          onPressed: _secondsLeft > 0 ? null : _send,
+          onPressed: _sending || _checking || _secondsLeft > 0 ? null : _send,
         ),
         FormMessage(_message, isError: _failed),
         const SizedBox(height: 8),

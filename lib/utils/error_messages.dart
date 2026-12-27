@@ -29,6 +29,9 @@ String errorMessage(Object error) {
         'Bu e-posta ile kayıt açılamadı. Giriş yapmayı veya şifreni '
             'sıfırlamayı dene.',
       'weak-password' => 'Daha güçlü bir şifre belirle.',
+      'verification-session-ended' ||
+      'user-token-expired' ||
+      'invalid-user-token' => 'Oturumun sona erdi. Tekrar giriş yap.',
       'requires-recent-login' =>
         'Güvenlik için çıkış yapıp tekrar giriş yapman gerekiyor.',
       'user-disabled' => 'Bu hesap kullanıma kapatılmış.',

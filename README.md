@@ -13,16 +13,23 @@ flutter pub get
 flutter run -d chrome
 ```
 
-Android için bir emülatör başlat veya cihaz bağla, kimliğini `flutter devices` ile bulup `flutter run -d <cihaz-kimliği>` komutunu kullan.
+Android Studio'da Flutter proje kökünü aç. Device Manager'dan bir emülatör
+başlat ve `lib/main.dart` dosyasını Flutter yapılandırmasıyla çalıştır. Terminalde
+`flutter devices` ile cihaz kimliğini bulup `flutter run -d <cihaz-kimliği>`
+komutunu da kullanabilirsin.
 
-Uygulama `campusflow-71202` Firebase projesine bağlanır. Hesap ve profil gerçektir; etkinlik ve topluluklar henüz örnek veridir.
+Uygulama `campusflow-71202` Firebase projesine bağlanır. Hesaplar Firebase
+Authentication üzerinden çalışır. Profiller, topluluklar ve üyelikler Firestore
+üzerinden okunur. Etkinlikler S3’e kadar örnek veridir. S2’yi yerelde denemek
+için emülatöre topluluk ve yönetici UID’leri ekle. Adımlar
+[S2 kod anlatımında](docs/S2_Kod_Anlatimi.md) yer alır.
 
 ### Güvenlik kuralları
 
 `firestore.rules` dosyası projeye yüklenmeden profil ekranı çalışmayabilir. Yetkili ekip üyesi bir kez şunu çalıştırır:
 
 ```sh
-firebase deploy --only firestore:rules
+firebase deploy --only firestore:rules --project campusflow-71202
 ```
 
 ### Google ile giriş (Android)
@@ -31,14 +38,22 @@ Her geliştiricinin bilgisayarındaki debug anahtarının SHA-1 ve SHA-256 değe
 
 ## Emülatör ile deneme
 
-Gerçek projeye dokunmadan denemek için (Java 21 ve Node.js gerekir):
+Yerel Auth ve Firestore emülatörleriyle denemek için Node.js ve Java 21 gerekir.
+Windows PowerShell'de Java komutu bulunamazsa Android Studio'nun JDK'sını
+kullanabilirsin. Gerekirse yolu kurulum dizinine göre değiştir.
 
-```sh
-cd firestore_tests && npm install
+```powershell
+$env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'
+$env:Path = "$env:JAVA_HOME\bin;$env:Path"
 ```
 
 ```sh
-npx firebase emulators:start --config ../firebase.json --project campusflow-71202
+cd firestore_tests
+npm ci
+```
+
+```sh
+npx firebase emulators:start --config ../firebase.json --project campusflow-71202 --only auth,firestore
 ```
 
 Başka bir terminalde, proje kökünde:
@@ -47,7 +62,33 @@ Başka bir terminalde, proje kökünde:
 flutter run -d chrome --dart-define=USE_FIREBASE_EMULATOR=true
 ```
 
-Emülatör e-posta göndermez; doğrulama bağlantısı emülatör terminalinde yazar.
+Android Studio'da Device Manager'dan Android emülatörünü seç. Flutter
+yapılandırmasının **Additional run args** alanına
+`--dart-define=USE_FIREBASE_EMULATOR=true` ekleyip çalıştır. Android Studio
+terminalinden çalıştırıyorsan aynı parametreyi `flutter run -d <cihaz-kimliği>`
+komutunun sonuna ekle.
+
+Yerel Firebase arayüzü [127.0.0.1:4000](http://127.0.0.1:4000/) adresindedir.
+Emülatör doğrulama e-postası yerine bağlantıyı emülatör terminaline yazar.
+Bağlantıyı bilgisayardaki tarayıcıda açıp uygulamaya dön ve **E-postamı doğruladım**
+düğmesine bas.
+
+### Fiziksel Android telefonda gerçek doğrulama e-postasını test etme
+
+1. Telefonda USB hata ayıklamayı aç, cihazı bağla ve `flutter devices` ile
+   cihaz kimliğini doğrula.
+2. Android Studio’da Flutter çalıştırma yapılandırmasından
+   `--dart-define=USE_FIREBASE_EMULATOR=true` parametresini kaldır. Uygulamayı
+   durdurup yeniden başlat. Terminal alternatifi `flutter run -d <cihaz-kimliği>`.
+3. Önceki yerel test oturumu açıksa çıkış yap. Erişebildiğin bir test adresiyle
+   kayıt ol veya canlı projede hesabın zaten varsa giriş yapıp
+   **Bağlantıyı tekrar gönder** seçeneğini kullan.
+4. Gelen kutusunu ve istenmeyen klasörünü kontrol et. Mesajdaki bağlantıyı aç,
+   ardından uygulamaya dönüp **E-postamı doğruladım** düğmesine bas. Profil
+   formunun veya mevcut öğrenci ekranının açıldığını doğrula.
+5. Posta ulaşmazsa ekrandaki mesajı kaydet. Yetkili bir ekip üyesi
+   `campusflow-71202` projesinde **Authentication → Users** altında hesabı ve
+   **Templates** altında e-posta doğrulama şablonunu kontrol edebilir.
 
 ## Testler
 

@@ -19,6 +19,8 @@ Future<void> _pump(WidgetTester tester, FakeAuthService auth) async {
       home: AuthGate(
         authService: auth,
         profileService: FakeProfileService(completeProfile()),
+        clubService: FakeClubService(),
+        membershipService: FakeMembershipService(),
         clock: () => DateTime.utc(2027, 3, 11, 12),
       ),
     ),

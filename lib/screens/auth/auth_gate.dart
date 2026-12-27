@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../data/sample_clubs.dart';
 import '../../data/sample_events.dart';
 import '../../data/student_data.dart';
 import '../../models/user_profile.dart';
+import '../../models/club.dart';
 import '../../services/auth_service.dart';
+import '../../services/club_service.dart';
+import '../../services/membership_service.dart';
 import '../../services/profile_service.dart';
 import '../../utils/error_messages.dart';
 import '../../widgets/confirm_sign_out.dart';
@@ -23,6 +25,9 @@ class AuthGate extends StatefulWidget {
   const AuthGate({
     this.authService,
     this.profileService,
+    this.clubService,
+    this.membershipService,
+    this.useAuthEmulator = false,
     this.clock = DateTime.now,
     super.key,
   });
@@ -30,6 +35,9 @@ class AuthGate extends StatefulWidget {
   // Testlerde sahte servisler verilir; uygulamada boş bırakılır.
   final AuthService? authService;
   final ProfileService? profileService;
+  final ClubService? clubService;
+  final MembershipService? membershipService;
+  final bool useAuthEmulator;
   final DateTime Function() clock;
 
   @override
@@ -41,12 +49,14 @@ class _AuthGateState extends State<AuthGate> {
   late final ProfileService _profiles =
       widget.profileService ?? ProfileService();
 
-  // Topluluk ve etkinlikler henüz örnek veridir.
-  late final _clubs = sampleClubs();
+  late final _clubs = widget.clubService ?? ClubService();
+  late final _memberships = widget.membershipService ?? MembershipService();
+  // Etkinlikler S3'e kadar örnek veriden gelir.
   late final _events = sampleEvents(widget.clock());
 
   StreamSubscription<AuthUser?>? _subscription;
   Stream<UserProfile?>? _profileStream;
+  Stream<List<Club>>? _clubStream;
   String? _uid;
   bool _ready = false;
 
@@ -74,6 +84,7 @@ class _AuthGateState extends State<AuthGate> {
       if (changed) {
         _uid = user?.uid;
         _profileStream = null;
+        _clubStream = null;
       }
     });
   }
@@ -118,7 +129,9 @@ class _AuthGateState extends State<AuthGate> {
       return VerifyEmailScreen(
         key: ValueKey(user.uid),
         authService: _auth,
+        uid: user.uid,
         email: user.email,
+        useAuthEmulator: widget.useAuthEmulator,
         onVerified: () => setState(() {}),
         onSignOut: _signOut,
       );
@@ -156,14 +169,28 @@ class _AuthGateState extends State<AuthGate> {
           );
         }
 
-        return StudentShell(
+        _clubStream ??= _clubs.watchAll();
+        return StreamBuilder<List<Club>>(
           key: ValueKey(user.uid),
-          clock: widget.clock,
-          data: StudentData(clubs: _clubs, events: _events, profile: saved),
-          photoUrl: user.photoUrl,
-          onEditProfile: () => _editProfile(user, saved),
-          onOpenSettings: () => _openSettings(user),
-          onSignOut: _signOut,
+          stream: _clubStream,
+          builder: (context, clubs) => StudentShell(
+            key: ValueKey(user.uid),
+            clock: widget.clock,
+            data: StudentData(
+              clubs: clubs.data ?? const [],
+              events: _events,
+              profile: saved,
+            ),
+            clubService: _clubs,
+            membershipService: _memberships,
+            clubsLoading: clubs.connectionState == ConnectionState.waiting,
+            clubsError: clubs.error,
+            onRetryClubs: () => setState(() => _clubStream = _clubs.watchAll()),
+            photoUrl: user.photoUrl,
+            onEditProfile: () => _editProfile(user, saved),
+            onOpenSettings: () => _openSettings(user),
+            onSignOut: _signOut,
+          ),
         );
       },
     );

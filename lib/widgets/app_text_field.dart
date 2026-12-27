@@ -10,6 +10,7 @@ class AppTextField extends StatelessWidget {
     this.textInputAction = TextInputAction.done,
     this.autofillHints,
     this.helperText,
+    this.maxLines = 1,
     this.enabled = true,
     this.onSubmitted,
     this.icon,
@@ -24,6 +25,7 @@ class AppTextField extends StatelessWidget {
   final TextInputAction textInputAction;
   final Iterable<String>? autofillHints;
   final String? helperText;
+  final int maxLines;
   final bool enabled;
   final ValueChanged<String>? onSubmitted;
   final IconData? icon;
@@ -34,6 +36,7 @@ class AppTextField extends StatelessWidget {
       controller: controller,
       enabled: enabled,
       keyboardType: keyboardType,
+      maxLines: maxLines,
       decoration: InputDecoration(
         labelText: label,
         helperText: helperText,

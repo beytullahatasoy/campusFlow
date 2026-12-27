@@ -4,15 +4,26 @@ import '../../models/club.dart';
 import '../../utils/turkish_search.dart';
 import '../../widgets/category_filter.dart';
 import '../../widgets/club_card.dart';
+import '../../widgets/club_load_state.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/search_field.dart';
 import '../../widgets/student_page.dart';
 
 class ClubListScreen extends StatefulWidget {
-  const ClubListScreen({required this.clubs, required this.onClub, super.key});
+  const ClubListScreen({
+    required this.clubs,
+    required this.onClub,
+    this.loading = false,
+    this.error,
+    this.onRetry,
+    super.key,
+  });
 
   final List<Club> clubs;
   final ValueChanged<Club> onClub;
+  final bool loading;
+  final Object? error;
+  final VoidCallback? onRetry;
 
   @override
   State<ClubListScreen> createState() => _ClubListScreenState();
@@ -56,7 +67,11 @@ class _ClubListScreenState extends State<ClubListScreen> {
             onChanged: (category) => setState(() => _category = category),
           ),
           const SizedBox(height: 18),
-          if (matches.isEmpty)
+          if (widget.loading || widget.error != null)
+            ClubLoadState(error: widget.error, onRetry: widget.onRetry)
+          else if (widget.clubs.isEmpty)
+            const EmptyState(message: 'Henüz topluluk eklenmedi.')
+          else if (matches.isEmpty)
             const EmptyState(message: 'Aramana uygun topluluk bulunamadı.')
           else
             // Geniş ekranda iki sütun.

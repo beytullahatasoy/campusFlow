@@ -1,7 +1,8 @@
 import 'package:campus_flow/main.dart';
 import 'package:campus_flow/screens/auth/auth_gate.dart';
 import 'package:campus_flow/screens/auth/startup_screen.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:campus_flow/services/auth_service.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -11,12 +12,16 @@ Future<void> _pump(
   WidgetTester tester,
   FakeAuthService auth, [
   FakeProfileService? profiles,
+  bool useAuthEmulator = false,
 ]) async {
   await tester.pumpWidget(
     CampusFlowApp(
       home: AuthGate(
         authService: auth,
         profileService: profiles ?? FakeProfileService(),
+        clubService: FakeClubService(),
+        membershipService: FakeMembershipService(),
+        useAuthEmulator: useAuthEmulator,
         clock: () => DateTime.utc(2027, 3, 11, 12),
       ),
     ),
@@ -34,7 +39,31 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 
 Finder _button(String label) => find.widgetWithText(FilledButton, label);
 
+class _SignedOutFirebaseAuth implements FirebaseAuth {
+  @override
+  User? get currentUser => null;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
+  test(
+    'verification operations fail explicitly without an active session',
+    () async {
+      final auth = AuthService(auth: _SignedOutFirebaseAuth());
+      final missingSession = throwsA(
+        isA<FirebaseAuthException>().having(
+          (error) => error.code,
+          'code',
+          'verification-session-ended',
+        ),
+      );
+      await expectLater(auth.sendEmailVerification('student'), missingSession);
+      await expectLater(auth.checkEmailVerified('student'), missingSession);
+    },
+  );
+
   testWidgets('signed out user sees login and invalid input is rejected', (
     tester,
   ) async {
@@ -98,8 +127,53 @@ void main() {
 
     // Kayıt ekranı kapanır, doğrulama ekranı bağlantıyı gönderir.
     expect(find.text('E-postanı doğrula'), findsOneWidget);
-    expect(find.text('Doğrulama bağlantısı gönderildi.'), findsOneWidget);
+    expect(
+      find.text('Doğrulama e-postası istendi. Gelen kutunu kontrol et.'),
+      findsOneWidget,
+    );
     expect(auth.verificationEmails, 1);
+  });
+
+  testWidgets('failed first send can be retried in Auth emulator mode', (
+    tester,
+  ) async {
+    final auth = FakeAuthService(unverifiedUser)
+      ..sendVerificationOnNextScreen = true
+      ..error = authError('network-request-failed');
+    await _pump(tester, auth, null, true);
+
+    expect(find.textContaining('Yerel Firebase emülatörü'), findsOneWidget);
+    expect(find.textContaining('Bağlantı kurulamadı'), findsOneWidget);
+    expect(auth.calls, ['sendEmailVerification']);
+    expect(auth.verificationEmails, 0);
+
+    auth.error = null;
+    await _tap(tester, find.text('Bağlantıyı tekrar gönder'));
+    expect(
+      find.textContaining('Firebase emülatörü terminalini kontrol et'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Doğrulama e-postası istendi'), findsNothing);
+    expect(find.text('Tekrar gönder (60 sn)'), findsOneWidget);
+    expect(auth.verificationEmails, 1);
+  });
+
+  testWidgets('session and rate-limit errors never show a send confirmation', (
+    tester,
+  ) async {
+    final auth = FakeAuthService(unverifiedUser)
+      ..error = authError('verification-session-ended');
+    await _pump(tester, auth);
+
+    await _tap(tester, find.text('Bağlantıyı tekrar gönder'));
+    expect(find.text('Oturumun sona erdi. Tekrar giriş yap.'), findsOneWidget);
+    expect(find.textContaining('Doğrulama e-postası istendi'), findsNothing);
+
+    auth.error = authError('too-many-requests');
+    await _tap(tester, find.text('Bağlantıyı tekrar gönder'));
+    expect(find.textContaining('Çok fazla deneme yapıldı'), findsOneWidget);
+    expect(find.text('Tekrar gönder (60 sn)'), findsOneWidget);
+    expect(auth.verificationEmails, 0);
   });
 
   testWidgets('unverified user stays out and resend has a waiting time', (
@@ -188,7 +262,12 @@ void main() {
     final profiles = FakeProfileService(completeProfile())..silent = true;
     await tester.pumpWidget(
       CampusFlowApp(
-        home: AuthGate(authService: auth, profileService: profiles),
+        home: AuthGate(
+          authService: auth,
+          profileService: profiles,
+          clubService: FakeClubService(),
+          membershipService: FakeMembershipService(),
+        ),
       ),
     );
     await tester.pump();
