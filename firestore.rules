@@ -74,8 +74,61 @@ service cloud.firestore {
       // delete izni yok.
     }
 
-    // Diğer koleksiyonlar (clubs, events, ...) henüz geliştirilmedi ve kapalı.
-    // Yönetici yetkisi ileride clubs/{id}.adminUids listesiyle verilecek;
-    // bu liste yalnızca Firebase Console'dan yazılacak.
+    function clubPath(clubId) {
+      return /databases/$(database)/documents/clubs/$(clubId);
+    }
+
+    function isClubAdmin(clubId) {
+      return isVerified() && request.auth.uid in get(clubPath(clubId)).data.adminUids;
+    }
+
+    match /clubs/{clubId} {
+      allow get, list: if isVerified();
+
+      // Topluluk ve yönetici atamaları yetkili Firebase Console işlemleridir.
+      allow update: if isClubAdmin(clubId)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['description', 'contact'])
+        && isText(request.resource.data.description, 1, 1000)
+        && isText(request.resource.data.contact, 1, 200);
+    }
+
+    function isNewMembership(membershipId) {
+      let data = request.resource.data;
+      let fields = ['clubId', 'userId', 'displayName', 'status', 'createdAt'];
+      return data.keys().hasAll(fields) && data.keys().hasOnly(fields)
+        && isOwner(data.userId)
+        && data.clubId is string
+        && membershipId == data.clubId + '_' + data.userId
+        && exists(clubPath(data.clubId))
+        && isText(data.displayName, 2, 80)
+        && data.displayName == get(
+          /databases/$(database)/documents/users/$(request.auth.uid)
+        ).data.displayName
+        && data.status == 'pending'
+        && data.createdAt == request.time;
+    }
+
+    function isMemberStatusChange() {
+      let before = resource.data;
+      let next = request.resource.data.status;
+      return request.resource.data.diff(before).affectedKeys().hasOnly(['status'])
+        && (
+          (isOwner(before.userId)
+            && before.status in ['rejected', 'removed'] && next == 'pending')
+          || (isClubAdmin(before.clubId)
+            && ((before.status == 'pending' && next in ['approved', 'rejected'])
+              || (before.status == 'approved' && next == 'removed')))
+        );
+    }
+
+    match /memberships/{membershipId} {
+      allow get, list: if isOwner(resource.data.userId)
+        || isClubAdmin(resource.data.clubId);
+      allow create: if isVerified() && isNewMembership(membershipId);
+      allow update: if isVerified() && isMemberStatusChange();
+    }
+
+    // Etkinlik, yoklama, rapor ve görevler için istemci erişimi kapalıdır.
   }
 }

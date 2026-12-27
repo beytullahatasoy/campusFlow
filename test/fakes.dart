@@ -1,9 +1,100 @@
 import 'dart:async';
 
+import 'package:campus_flow/data/sample_clubs.dart';
+import 'package:campus_flow/models/club.dart';
+import 'package:campus_flow/models/membership.dart';
 import 'package:campus_flow/models/user_profile.dart';
 import 'package:campus_flow/services/auth_service.dart';
+import 'package:campus_flow/services/club_service.dart';
+import 'package:campus_flow/services/membership_service.dart';
 import 'package:campus_flow/services/profile_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+
+class FakeClubService implements ClubService {
+  FakeClubService([Iterable<Club>? clubs])
+    : _clubs = List.of(clubs ?? sampleClubs());
+
+  final List<Club> _clubs;
+  final _changes = StreamController<void>.broadcast();
+
+  @override
+  Stream<List<Club>> watchAll() async* {
+    yield List.of(_clubs);
+    yield* _changes.stream.map((_) => List.of(_clubs));
+  }
+
+  @override
+  Stream<Club?> watchClub(String clubId) => watchAll().map(
+    (clubs) => clubs.where((club) => club.id == clubId).firstOrNull,
+  );
+
+  @override
+  Future<void> updateProfile(
+    String clubId, {
+    required String description,
+    required String contact,
+  }) async {
+    final index = _clubs.indexWhere((club) => club.id == clubId);
+    _clubs[index] = Club.fromMap(clubId, {
+      ..._clubs[index].toMap(),
+      'description': description,
+      'contact': contact,
+    });
+    _changes.add(null);
+  }
+}
+
+class FakeMembershipService implements MembershipService {
+  final _items = <String, Membership>{};
+  final _changes = StreamController<void>.broadcast();
+
+  Stream<List<Membership>> _watch(bool Function(Membership) matches) async* {
+    yield _items.values.where(matches).toList();
+    yield* _changes.stream.map((_) => _items.values.where(matches).toList());
+  }
+
+  @override
+  Stream<List<Membership>> watchForUser(String uid) =>
+      _watch((item) => item.userId == uid);
+
+  @override
+  Stream<List<Membership>> watchForClub(String clubId) =>
+      _watch((item) => item.clubId == clubId);
+
+  @override
+  Future<void> apply({
+    required String clubId,
+    required String userId,
+    required String displayName,
+  }) async {
+    _items[Membership.documentId(clubId, userId)] = Membership(
+      clubId: clubId,
+      userId: userId,
+      displayName: displayName,
+      status: MembershipStatus.pending,
+      createdAt: DateTime.utc(2027),
+    );
+    _changes.add(null);
+  }
+
+  @override
+  Future<void> changeStatus(
+    Membership membership,
+    MembershipStatus status,
+  ) async {
+    _items[Membership.documentId(
+      membership.clubId,
+      membership.userId,
+    )] = Membership(
+      clubId: membership.clubId,
+      userId: membership.userId,
+      displayName: membership.displayName,
+      status: status,
+      createdAt: membership.createdAt,
+    );
+    _changes.add(null);
+  }
+}
 
 // Gerçek Firebase yerine geçen, testlerin yönettiği servisler.
 class FakeAuthService implements AuthService {
@@ -60,13 +151,13 @@ class FakeAuthService implements AuthService {
   }
 
   @override
-  Future<void> sendEmailVerification() async {
+  Future<void> sendEmailVerification(String uid) async {
     _call('sendEmailVerification');
     verificationEmails++;
   }
 
   @override
-  Future<bool> checkEmailVerified() async {
+  Future<bool> checkEmailVerified(String uid) async {
     _call('checkEmailVerified');
     if (verifiedOnServer) {
       // Gerçek SDK gibi: kullanıcı akışı token yenilenmeden haber verebilir.

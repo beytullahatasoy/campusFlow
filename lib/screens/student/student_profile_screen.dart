@@ -15,7 +15,7 @@ import '../../widgets/student_page.dart';
 import '../../widgets/user_avatar.dart';
 
 enum StudentCollection {
-  clubs('Topluluklarım', Icons.groups_outlined, 'Üyelik henüz açılmadı'),
+  clubs('Topluluklarım', Icons.groups_outlined, 'Onaylı üyeliklerin'),
   registrations(
     'Katılımlarım',
     Icons.event_available_outlined,

@@ -1,8 +1,9 @@
 # CampusFlow — Proje Planı ve Yazılım Gereksinimleri
 
-**Sürüm:** 1.0 | **Tarih:** 23 Aralık 2026  
+**Sürüm:** 1.1
+
 **Ders:** İleri Mobil Programlama — Kütahya Dumlupınar Üniversitesi  
-**Durum:** Onaylanan kapsam; geliştirme öncesi teknik temel
+**Durum:** S0–S2 mevcut uygulama ve S3–S6 geliştirme planı
 
 ## 1. Amaç ve kapsam
 
@@ -12,8 +13,8 @@ CampusFlow, DPÜ öğrencilerinin kampüs topluluklarını ve etkinlikleri keşf
 
 - İlk sürüm yalnızca DPÜ odaklıdır. Gerçek üniversite bilgi sistemi, EBYS veya SKS sistemleriyle entegrasyon yapılmaz.
 - Öğrenci ve topluluk yöneticisi olmak üzere iki kullanım görünümü vardır. Topluluklar ve yönetici UID atamaları, yetkili ekip tarafından Firebase Console üzerinden önceden tanımlanır. Kullanıcı kendisine yönetici yetkisi veremez.
-- Yoklama yönetici tarafından manuel olarak alınır. QR kod, temel sürüm tamamlandıktan sonra zaman kalırsa geliştirilir.
-- Flutter/Dart, Firebase Authentication, Cloud Firestore, Security Rules ve REST API kullanılır. Derste işlenen setState, callback, Navigator, Future, async/await ve StreamBuilder tercih edilir.
+- Yoklama yönetici tarafından manuel olarak alınır. QR kod ve akademik takvim API entegrasyonu isteğe bağlıdır. Temel sürüm tamamlanınca ayrıca değerlendirilir.
+- Flutter/Dart, Firebase Authentication, Cloud Firestore ve Security Rules kullanılır. Derste işlenen setState, callback, Navigator, Future, async/await ve StreamBuilder tercih edilir.
 - Kapsam işlevsel olarak zengin tutulur; açıklanması gereksiz yere zor mimariler, ayrı backend, mesajlaşma ve bildirim altyapısı ilk sürüm kapsamında değildir.
 - Uygulama akademik prototiptir; önceden tanımlanan örnek topluluklar ve test hesaplarıyla gösterilir. Resmî topluluk kabulü veya SKS etkinlik onayı sağladığı iddia edilmez.
 
@@ -39,6 +40,8 @@ Yönetici, normal öğrenci özelliklerini de kullanabilir. Yetki genel bir kull
 E-posta/şifre ile hesap oluşturma, kayıt sonrası e-posta doğrulama, giriş, çıkış, şifre sıfırlama, Google ile giriş (temel akış çalıştıktan sonra doğrulanacak) ve profil düzenleme. Oturum denetimini AuthGate yapar; doğrulanmamış e-posta ile korumalı verilere erişilemez. Profil alanları: ad soyad, bölüm, sınıf, ilgi alanları. Üniversite DPÜ olarak sabittir. Parolalar Firestore'a yazılmaz.
 
 Kabul koşulu: kullanıcı geçerli bilgilerle kayıt olur, doğrulama sonrası ana ekrana geçer, profilini günceller ve yeniden giriş yaptığında verileri korunur. Hatalı alanlar açıklayıcı mesajla reddedilir.
+
+Yerel Auth emülatörü doğrulama bağlantısını çalıştırıldığı terminale yazar. Gerçek gelen kutusu ve bağlantı testi, fiziksel Android telefonda emülatör parametresi kullanılmadan ortak Firebase test projesiyle yapılır. Ayrıntılar README’de yer alır.
 
 ### FR-02 — Topluluk keşfi ve üyelik
 
@@ -74,19 +77,13 @@ Kabul koşulu: çift tıklama iki kayıt oluşturmaz, yönetici kayıt listesini
 
 ### FR-07 — Takvim
 
-Aylık/haftalık tarih seçimi ve seçili güne ait etkinlikler gösterilir. Öğrenci kayıtlı etkinliklerini; yönetici topluluğunun planlarını filtreleyebilir. Tarihler aynı yerel gösterimle (Türkiye) sunulur. Doğrudan Flutter'ın tarih seçici ve liste bileşenleri yeterlidir; takvim paketi ancak gerçekten gerekli olursa eklenir.
+Aylık/haftalık tarih seçimi ve seçili güne ait Firestore etkinlikleri gösterilir. Öğrenci kayıtlı etkinliklerini, yönetici topluluğunun planlarını filtreleyebilir. Tarihler Türkiye saatine göre sunulur. Flutter'ın tarih seçici ve liste bileşenleri yeterlidir. Harici akademik takvim API entegrasyonu isteğe bağlı ayrı bir iş olarak değerlendirilir.
 
 ### FR-08 — Faaliyet raporu ve yönetim paneli
 
 Tamamlanan etkinlik için yönetici amaç, yapılan çalışma, elde edilen çıktılar ve değerlendirme alanlarını içeren tek rapor oluşturur; düzenleyebilir. Yönetim panelinde onaylı üye, toplam/yayımlanmış/tamamlanmış etkinlik, kayıt ve gerçekleşen katılım, görev ilerleme sayıları mevcut kayıtlardan hesaplanır. Sıfıra bölme önlenir. Raporlama üniversiteye otomatik gönderim değildir; topluluğun kendi kayıt ve hazırlık aracıdır.
 
 Kabul koşulu: etkinlik tamamlanınca rapor formu erişilebilir olur; bir rapor oluşturulup düzenlenebilir, ilerleme ve katılım sayıları gerçek kayıtlarla tutarlıdır.
-
-### FR-09 — REST API ve hava durumu
-
-Açık havada gerçekleştirilecek fiziksel etkinlikler için Open-Meteo tahmin API'sinden DPÜ/Kütahya için yapılandırılmış konum kullanılarak ilgili tarihin sıcaklık ve yağış olasılığı alınır. İstek bir WeatherService içinde HTTP GET, async/await, durum kodu kontrolü ve JSON model dönüşümüyle yapılır. API tahmin aralığı dışında, internet kesildiğinde veya veri yoksa açıklayıcı mesaj gösterilir; etkinlik detayının diğer bölümleri kullanılabilir. Çevrimiçi veya kapalı alan etkinliğinde tahmin gösterilmesi zorunlu değildir.
-
-Kabul koşulu: geçerli tahmin ve hata/boş veri senaryoları canlı veya kontrollü testle gösterilir. Tahmin verisi kesin bilgi sayılmaz, kaynak ve güncellenme zamanı belirtilir. API uygulaması henüz test edilmemiştir; geliştirme sırasında resmî doküman ve örnek yanıt doğrulanacaktır.
 
 ## 4. Ekran ve navigasyon planı
 
@@ -109,20 +106,22 @@ Kabul koşulu: geçerli tahmin ve hata/boş veri senaryoları canlı veya kontro
 
 ## 5. Firestore veri modeli ve iş kuralları
 
-Dart'ta UserProfile, Club, Membership, CampusEvent, EventTask, Registration, Favorite ve EventReport sınıfları oluşturulur. Her modelde gerekli constructor, fromMap/fromFirestore ve toMap dönüşümü bulunur. Zaman alanları Firestore Timestamp ve Dart DateTime arasında tutarlı dönüştürülür. Belge kimlikleri referans olarak kullanılır; parolalar veya servis hesabı anahtarları tutulmaz.
+Dart'ta `UserProfile`, `Club`, `Membership` ve `CampusEvent` modelleri mevcut. S3–S6’da kalıcı favori, `EventTask`, `Registration` ve `EventReport` modelleri ilgili aşamada eklenir. Gerekli `fromMap` ve `toMap` dönüşümleri kullanılır. Servisler Firestore `Timestamp` ve Dart `DateTime` arasında dönüşüm yapar. Belge kimlikleri referans olarak kullanılır. Parolalar ve servis hesabı anahtarları veri modeline dahil edilmez.
 
 | Koleksiyon / belge yolu | Önemli alanlar |
 |---|---|
-| users/{uid} | displayName, department, year, interests, createdAt |
+| users/{uid} | displayName, email, university, department, year, interests, createdAt, updatedAt |
 | clubs/{clubId} | name, description, category, contact, adminUids, logoUrl |
 | memberships/{clubId_uid} | clubId, userId, displayName, status, createdAt |
-| events/{eventId} | clubId, title, description, category, startsAt, endsAt, type, venue (mekân veya online bağlantı), outdoor, speaker, imageUrl, status, createdAt |
+| events/{eventId} | clubId, title, description, category, startsAt, endsAt, type, venue (mekân veya online bağlantı), outdoor (mevcut modelde isteğe bağlı etkinlik niteliği), speaker, imageUrl, status, createdAt |
 | tasks/{taskId} | eventId, clubId, title, description, assignedTo (nullable), dueAt, status |
 | registrations/{eventId_uid} | eventId, clubId, userId, displayName, attendance, createdAt |
 | users/{uid}/favorites/{eventId} | eventId, savedAt |
 | reports/{eventId} | eventId, clubId, purpose, activities, outcomes, evaluation, updatedAt |
 
 Tekil üyelik ve etkinlik kayıtları deterministik belge kimlikleriyle tutulur. clubId/eventId ve kullanıcı UID'si oluşturulduktan sonra değiştirilemez; referanslar üst kayıtlarla eşleşmelidir. İlişkili kayıtlardaki displayName, yalnız ilgili yöneticinin işini görecek isim bilgisidir; özel profil bilgisi ve e-posta paylaşılmaz. İsim anlık görüntüsünün güncellenmesi ayrı bir geliştirme konusu olabilir. Kayıt iptali başlangıç öncesinde kendi kaydını siler. Manuel yoklama değeri kayıt oluşturulurken unmarked, yönetici tarafından present/absent olur.
+
+Mevcut kullanıcı belgesinde `email` Auth token’ındaki adresle eşleşir, `university` DPÜ olarak sabittir. `createdAt` oluşturma zamanı, `updatedAt` son profil güncellemesidir. Profil yalnız belge sahibine açıktır. S2’de kullanıcı, topluluk ve üyelik belgeleri Firestore’a bağlıdır. Etkinlik modeli ve ilgili ekranlar örnek veriyi kullanır. S3–S6 yolları aşağıdaki geliştirme aşamalarında bağlanır.
 
 Filtreler Firestore sorgularında izin koşullarıyla uyumlu kurulur; örneğin üyelik ve kayıt sorguları öğrenci için userId, yönetici için yetkili clubId veya eventId ile sınırlandırılır. Gerekli bileşik indeksler gerçek sorgular üzerinden oluşturulur. Üye ve katılım sayıları gibi türetilmiş değerler ilk sürümde kayıt listesinden hesaplanır. İlişkili dokümanlar silindiğinde otomatik silinme varsayılmaz; boş taslak dışındaki etkinlikler iptal/arşiv durumunda saklanır. Taslakta bağlı görev varsa önce silinir.
 
@@ -149,9 +148,8 @@ Filtreler Firestore sorgularında izin koşullarıyla uyumlu kurulur; örneğin 
 | Canlı veri | Firestore snapshots ve StreamBuilder |
 | Veri ve iş mantığı | models ve services; küçük, açıklanabilir fonksiyonlar |
 | Auth / Firestore | firebase_core, firebase_auth, cloud_firestore; Google için gerekli paket/ayar (uyum kontrolü) |
-| REST | http, JSON decode, WeatherService, Future ve async/await |
 
-Önerilen dizin: lib/main.dart, lib/models/, lib/screens/auth/, lib/screens/student/, lib/screens/manager/, lib/widgets/, lib/services/, lib/utils/. Proje kökünde test/, firestore.rules, pubspec.yaml, README.md ve docs/ bulunur. AuthService, ClubService, EventService, MembershipService, TaskService, RegistrationService, FavoriteService, ReportService ve WeatherService sorumlulukları ihtiyaç oldukça ayrılır; gereksiz soyutlama yapılmaz. UI'da doğrudan dağınık Firestore işlemleri yerine servis metotları çağrılır. Provider, BLoC ve ayrı API sunucusu zorunlu değildir.
+Proje `lib/models/`, `lib/screens/`, `lib/widgets/`, `lib/services/` ve `lib/utils/` dizinlerini kullanır. Proje kökünde `test/`, `firestore.rules`, `pubspec.yaml`, `README.md` ve `docs/` bulunur. Mevcut `AuthService`, `ProfileService`, `ClubService` ve `MembershipService` korunur. Etkinlik, favori, görev, katılım ve rapor servisleri ilgili aşamada eklenir. Ekranlar Firestore işlemleri için servis metotlarını çağırır.
 
 Platform hedefi Android ve Chrome ile test edilebilen ortak Flutter projesidir. iOS yapılandırması ekip imkanına göre eklenir. Flutter ve paket sürümleri ekipte kurulum sırasında doğrulanır; uyumlu pubspec.lock paylaşılır. Firebase özel anahtarları, service account JSON ve kullanıcı parolaları Git'e eklenmez; ekip aynı test Firebase projesine yetkili biçimde bağlanır. Normal Firebase istemci yapılandırması, erişim yetkisi yerine geçmez.
 
@@ -165,11 +163,13 @@ Platform hedefi Android ve Chrome ile test edilebilen ortak Flutter projesidir. 
 | S3 | Etkinlik CRUD, durumlar, filtre, detay ve favori |
 | S4 | Görev CRUD, atama, callback, ilerleme |
 | S5 | Öğrenci kaydı/iptali, yönetici katılımcı listesi, manuel yoklama |
-| S6 | Takvim, faaliyet raporu, dinamik istatistikler |
-| S7 | WeatherService ve uygun ekran durumları, Google giriş entegrasyonu doğrulaması |
+| S6 | Canlı etkinlik takvimi, faaliyet raporu, dinamik istatistikler |
+| S7 | Cihaz bazında Google giriş doğrulaması ve platform kontrolleri |
 | S8 | Rules testleri, hata senaryoları, canlı demo ve 3–5 slaytlık sunum |
 
-GitHub: private campusflow repository, main çalışan sürüm, görev bazlı feature/auth, feature/clubs, feature/events, feature/tasks, feature/attendance, feature/reporting ve feature/weather gibi branch'ler. Birleştirmeden önce Pull Request üzerinden ekip incelemesi, flutter analyze ve ilgili testler çalıştırılır. README'ye kurulum ve demo adımları yazılır. Her üye kendi modülünü diğerlerine açıklayarak bütün ekip üyelerinin kodun tamamına hâkim olması sağlanır. Ekip kişi sayısı ve teslim tarihi henüz netleşmediği için isim/tarih bazlı görev dağılımı yerine aşama bazlı iş paketleri kullanılır.
+S3, S2’deki topluluk ve yönetici yetkisine dayanır. S4, S3 etkinliklerini ve S2’deki onaylı üyeleri kullanır. S5, S3’ün etkinlik durumlarına ve tarihlerine dayanır. S6, etkinlik, üyelik, görev ve katılım verilerini birlikte kullanır.
+
+GitHub’da `main` çalışan sürümü taşır. Etkinlik, görev, yoklama ve raporlama ayrı dallarda geliştirilir. Birleştirmeden önce Pull Request üzerinden ekip incelemesi yapılır, `flutter analyze` ve ilgili testler çalıştırılır. Her üye modülünde verinin nerede saklandığını, durumun nasıl güncellendiğini ve yetki kontrolünü ekibe açıklar.
 
 ## 9. Test ve canlı demo planı
 
@@ -184,11 +184,11 @@ GitHub: private campusflow repository, main çalışan sürüm, görev bazlı fe
 | T07 Kayıt ve yoklama | Tekil kayıt, kayıt iptali, yönetici işaretleme; öğrenci yoklamayı değiştiremez |
 | T08 Favori ve kalıcılık | Filtre doğru; favori ve profil yeniden açılışta korunur |
 | T09 Takvim ve rapor | Tarihe göre liste; tamamlanan etkinlikte rapor ve doğru sayılar |
-| T10 REST API | Geçerli JSON tahmini; bağlantı hatası ve aralık dışı tarih güvenli gösterilir |
+| T10 Doğrulama ortamları | Yerelde terminal bağlantısı, fiziksel telefonda canlı test projesinden gelen gerçek e-posta, oturum ve yeniden gönderim hata senaryoları |
 | T11 UI | Dar ekran, uzun metin, boş liste ve bekleme durumlarında taşma/çökme yok |
 | T12 Kod kalitesi | flutter analyze; uygun model, validator, widget ve Rules testleri |
 
-Demo: yönetici A hesabıyla bir etkinlik taslağı oluşturur, hazırlık görevlerini ekler ve yayımlar. Öğrenci B ile giriş yapıp etkinliği keşfeder, kayıt olur ve favoriler. Yönetici A katılımcıyı görür, uygun demo tarihiyle manuel yoklama alır, etkinliği tamamlayıp rapor yazar. Üçüncü test hesabıyla farklı topluluğun verilerini değiştirme girişiminin reddedildiği kanıtlanır. Boş bir taslak silme işlemi, API tahmini ve hata durumu da gösterilir. Demo için geçmiş/gelecek tarihli örnek etkinlikler hazır bulundurulur; saat/tarih engelleri devre dışı bırakılmaz.
+Demo: yönetici A etkinlik taslağı oluşturur, hazırlık görevlerini ekler ve etkinliği yayımlar. Öğrenci B etkinliği keşfeder, kayıt olur ve favoriler. Yönetici A katılımcıyı görür, uygun demo tarihinde manuel yoklama alır, etkinliği tamamlar ve rapor yazar. Üçüncü hesapla başka topluluğun verilerini değiştirme girişimi reddedilir. Boş taslak silme, iptal ve bağlantı hatası senaryoları da gösterilir. Demo için geçmiş ve gelecek tarihli örnek etkinlikler hazırlanır, saat kontrolleri çalışır durumda kalır.
 
 ## 10. Değerlendirme kriteri izlenebilirliği
 
@@ -205,7 +205,7 @@ Demo: yönetici A hesabıyla bir etkinlik taslağı oluşturur, hazırlık göre
 | Proje tanıtım sunumu | 5 | Amaç, özellikler, teknolojiler, ekranlar (3–5 slayt) |
 | Koda hâkimiyet | 30 | Her üye kodu açıklar; üç soru, her biri 10 puan |
 | Normal toplam | 100 | Çalışan özellikler ve canlı değerlendirme |
-| REST API entegrasyonu | +10 | HTTP GET, JSON, async/await ve hata gösterimi |
+| REST API entegrasyonu | +10 | Dersin ek puan kriteri. Akademik takvim API’si isteğe bağlı olarak değerlendirilirse gösterilebilir. |
 
 Kaynak: Dersin “Proje Değerlendirme Kriterleri” belgesi ve 1–9. hafta sunum/laboratuvarları. Canlı çalışmayan özellik açıklanabilirse kriter puanının yarısı, açıklanamazsa sıfır verilir; kod sorgusunda AI araçları kullanılamaz. Puanlar hedef olup garanti değildir.
 
@@ -221,6 +221,5 @@ Koda hâkimiyet hazırlığı: her modül için “hangi veri nerede tutulur?”
 
 - Ders materyalleri: Sunumlar.zip (1–9. hafta) ve Proje Değerlendirme Kriterleri.docx.
 - DPÜ SKS Etkinlik Başvuru sayfası: https://sks.dpu.edu.tr/tr/index/sayfa/13196/etkinlik-basvuru (organizasyon ve raporlama ihtiyacına referans; resmî entegrasyon yok).
-- Open-Meteo API dokümantasyonu: https://open-meteo.com/en/docs (S7'de doğrulanacak REST veri kaynağı).
 
-Geliştirme başlamadan önce repo erişimleri, cihaz hedefi, Firebase test projesi ve öğretmenin son teslim tarihi kontrol edilir. QR kod ile yoklama ancak bütün zorunlu modüller çalıştıktan sonra ayrı bir geliştirme kararı olarak ele alınır.
+Akademik takvim API entegrasyonu ve QR kod, zorunlu modüller tamamlandıktan sonra ayrı kapsam kararları olarak ele alınır.

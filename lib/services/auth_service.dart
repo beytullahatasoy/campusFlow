@@ -88,19 +88,31 @@ class AuthService {
     }
   }
 
-  Future<void> sendEmailVerification() async {
+  User _verificationUser(String uid) {
+    final user = _auth.currentUser;
+    if (user == null || user.uid != uid) {
+      throw FirebaseAuthException(code: 'verification-session-ended');
+    }
+    return user;
+  }
+
+  Future<void> sendEmailVerification(String uid) async {
+    _verificationUser(uid);
     await _auth.setLanguageCode('tr');
-    await _auth.currentUser?.sendEmailVerification();
+    await _verificationUser(uid).sendEmailVerification();
+    _verificationUser(uid);
   }
 
   // Kullanıcı bağlantıya tıkladıktan sonra telefondaki bilgi eskidir.
   // reload() hesabı yeniler. Güvenlik kuralları kimlik token'ına baktığı için
   // token da yenilenmelidir.
-  Future<bool> checkEmailVerified() async {
-    await _auth.currentUser?.reload();
-    final verified = _auth.currentUser?.emailVerified ?? false;
-    if (verified) await refreshToken();
-    return verified;
+  Future<bool> checkEmailVerified(String uid) async {
+    await _verificationUser(uid).reload();
+    final user = _verificationUser(uid);
+    if (!user.emailVerified) return false;
+    await user.getIdToken(true);
+    _verificationUser(uid);
+    return true;
   }
 
   Future<void> refreshToken() async {

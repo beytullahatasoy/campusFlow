@@ -18,7 +18,11 @@ başlat ve `lib/main.dart` dosyasını Flutter yapılandırmasıyla çalıştır
 `flutter devices` ile cihaz kimliğini bulup `flutter run -d <cihaz-kimliği>`
 komutunu da kullanabilirsin.
 
-Uygulama `campusflow-71202` Firebase projesine bağlanır. Hesap ve profil gerçektir; etkinlik ve topluluklar henüz örnek veridir.
+Uygulama `campusflow-71202` Firebase projesine bağlanır. Hesaplar Firebase
+Authentication üzerinden çalışır. Profiller, topluluklar ve üyelikler Firestore
+üzerinden okunur. Etkinlikler S3’e kadar örnek veridir. S2’yi yerelde denemek
+için emülatöre topluluk ve yönetici UID’leri ekle. Adımlar
+[S2 kod anlatımında](docs/S2_Kod_Anlatimi.md) yer alır.
 
 ### Güvenlik kuralları
 
@@ -66,6 +70,25 @@ komutunun sonuna ekle.
 
 Yerel Firebase arayüzü [127.0.0.1:4000](http://127.0.0.1:4000/) adresindedir.
 Emülatör doğrulama e-postası yerine bağlantıyı emülatör terminaline yazar.
+Bağlantıyı bilgisayardaki tarayıcıda açıp uygulamaya dön ve **E-postamı doğruladım**
+düğmesine bas.
+
+### Fiziksel Android telefonda gerçek doğrulama e-postasını test etme
+
+1. Telefonda USB hata ayıklamayı aç, cihazı bağla ve `flutter devices` ile
+   cihaz kimliğini doğrula.
+2. Android Studio’da Flutter çalıştırma yapılandırmasından
+   `--dart-define=USE_FIREBASE_EMULATOR=true` parametresini kaldır. Uygulamayı
+   durdurup yeniden başlat. Terminal alternatifi `flutter run -d <cihaz-kimliği>`.
+3. Önceki yerel test oturumu açıksa çıkış yap. Erişebildiğin bir test adresiyle
+   kayıt ol veya canlı projede hesabın zaten varsa giriş yapıp
+   **Bağlantıyı tekrar gönder** seçeneğini kullan.
+4. Gelen kutusunu ve istenmeyen klasörünü kontrol et. Mesajdaki bağlantıyı aç,
+   ardından uygulamaya dönüp **E-postamı doğruladım** düğmesine bas. Profil
+   formunun veya mevcut öğrenci ekranının açıldığını doğrula.
+5. Posta ulaşmazsa ekrandaki mesajı kaydet. Yetkili bir ekip üyesi
+   `campusflow-71202` projesinde **Authentication → Users** altında hesabı ve
+   **Templates** altında e-posta doğrulama şablonunu kontrol edebilir.
 
 ## Testler
 

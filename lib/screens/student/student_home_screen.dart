@@ -6,6 +6,7 @@ import '../../models/club.dart';
 import '../../models/favorites.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/club_card.dart';
+import '../../widgets/club_load_state.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/event_card.dart';
 import '../../widgets/search_field.dart';
@@ -23,6 +24,9 @@ class StudentHomeScreen extends StatefulWidget {
     required this.onBrowseClubs,
     required this.onOpenProfile,
     this.photoUrl,
+    this.clubsLoading = false,
+    this.clubsError,
+    this.onRetryClubs,
     super.key,
   });
 
@@ -37,6 +41,9 @@ class StudentHomeScreen extends StatefulWidget {
   final VoidCallback onBrowseClubs;
   final VoidCallback onOpenProfile;
   final String? photoUrl;
+  final bool clubsLoading;
+  final Object? clubsError;
+  final VoidCallback? onRetryClubs;
 
   @override
   State<StudentHomeScreen> createState() => _StudentHomeScreenState();
@@ -176,7 +183,12 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                     onSeeAll: widget.onBrowseClubs,
                   ),
                   const SizedBox(height: 10),
-                  if (data.clubs.isEmpty)
+                  if (widget.clubsLoading || widget.clubsError != null)
+                    ClubLoadState(
+                      error: widget.clubsError,
+                      onRetry: widget.onRetryClubs,
+                    )
+                  else if (data.clubs.isEmpty)
                     const EmptyState(
                       message: 'Gösterilecek topluluk bulunmuyor.',
                     )
@@ -208,7 +220,7 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
           ),
           const SizedBox(height: 8),
           const Text(
-            'Etkinlik ve topluluk bilgileri şimdilik örnek veridir.',
+            'Etkinlik bilgileri şimdilik örnek veridir.',
             textAlign: TextAlign.center,
             style: TextStyle(color: AppTheme.muted, fontSize: 13),
           ),
