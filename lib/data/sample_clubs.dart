@@ -1,6 +1,5 @@
 import '../models/club.dart';
 
-// Topluluk modülü hazır olana kadar kullanılan örnek topluluklar.
 List<Club> sampleClubs() => [
   Club(
     id: 'yazilim',

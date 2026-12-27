@@ -1,15 +1,15 @@
 class Club {
-  Club({
+  Club({//zorunlu alanları required ile belirtiyoruz.
     required this.id,
     required this.name,
     required this.description,
     required this.category,
     required this.contact,
-    List<String> adminUids = const [],
+    List<String> adminUids = const [],//Admin kullanıcı idlerini const ile tutarak değiştirilemez bir liste oluşturuyoruz.
     this.logoUrl,
-  }) : adminUids = List.unmodifiable(adminUids);
+  }) : adminUids = List.unmodifiable(adminUids);// List.unmodifiable ile adminUids listesini değiştirilemez hale getiriyoruz.
 
-  factory Club.fromMap(String id, Map<String, Object?> map) {
+  factory Club.fromMap(String id, Map<String, Object?> map) { //firebase den gelen verileri map olarak alıp, Club nesnesine dönüştürüyoruz.
     return Club(
       id: id,
       name: map['name'] as String,
@@ -20,7 +20,8 @@ class Club {
       logoUrl: map['logoUrl'] as String?,
     );
   }
-
+  
+  //club nesnesinin özelliklerini tanımlıyoruz.
   final String id;
   final String name;
   final String description;
@@ -29,7 +30,7 @@ class Club {
   final List<String> adminUids;
   final String? logoUrl;
 
-  Map<String, Object?> toMap() => {
+  Map<String, Object?> toMap() => { // firebase e veri gönderirken club içindekileri tanımladığımız map yapısına dönüştürüyoruz.
     'name': name,
     'description': description,
     'category': category,

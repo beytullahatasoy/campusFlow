@@ -6,7 +6,6 @@ import '../../widgets/app_card.dart';
 import '../../widgets/student_page.dart';
 import 'change_password_screen.dart';
 
-// Hesap bilgileri ve giriş yöntemine göre değişen güvenlik seçenekleri.
 class AccountSettingsScreen extends StatelessWidget {
   const AccountSettingsScreen({
     required this.authService,
