@@ -13,7 +13,10 @@ flutter pub get
 flutter run -d chrome
 ```
 
-Android için bir emülatör başlat veya cihaz bağla, kimliğini `flutter devices` ile bulup `flutter run -d <cihaz-kimliği>` komutunu kullan.
+Android Studio'da Flutter proje kökünü aç. Device Manager'dan bir emülatör
+başlat ve `lib/main.dart` dosyasını Flutter yapılandırmasıyla çalıştır. Terminalde
+`flutter devices` ile cihaz kimliğini bulup `flutter run -d <cihaz-kimliği>`
+komutunu da kullanabilirsin.
 
 Uygulama `campusflow-71202` Firebase projesine bağlanır. Hesap ve profil gerçektir; etkinlik ve topluluklar henüz örnek veridir.
 
@@ -22,7 +25,7 @@ Uygulama `campusflow-71202` Firebase projesine bağlanır. Hesap ve profil gerç
 `firestore.rules` dosyası projeye yüklenmeden profil ekranı çalışmayabilir. Yetkili ekip üyesi bir kez şunu çalıştırır:
 
 ```sh
-firebase deploy --only firestore:rules
+firebase deploy --only firestore:rules --project campusflow-71202
 ```
 
 ### Google ile giriş (Android)
@@ -31,14 +34,22 @@ Her geliştiricinin bilgisayarındaki debug anahtarının SHA-1 ve SHA-256 değe
 
 ## Emülatör ile deneme
 
-Gerçek projeye dokunmadan denemek için (Java 21 ve Node.js gerekir):
+Yerel Auth ve Firestore emülatörleriyle denemek için Node.js ve Java 21 gerekir.
+Windows PowerShell'de Java komutu bulunamazsa Android Studio'nun JDK'sını
+kullanabilirsin. Gerekirse yolu kurulum dizinine göre değiştir.
 
-```sh
-cd firestore_tests && npm install
+```powershell
+$env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'
+$env:Path = "$env:JAVA_HOME\bin;$env:Path"
 ```
 
 ```sh
-npx firebase emulators:start --config ../firebase.json --project campusflow-71202
+cd firestore_tests
+npm ci
+```
+
+```sh
+npx firebase emulators:start --config ../firebase.json --project campusflow-71202 --only auth,firestore
 ```
 
 Başka bir terminalde, proje kökünde:
@@ -47,7 +58,14 @@ Başka bir terminalde, proje kökünde:
 flutter run -d chrome --dart-define=USE_FIREBASE_EMULATOR=true
 ```
 
-Emülatör e-posta göndermez; doğrulama bağlantısı emülatör terminalinde yazar.
+Android Studio'da Device Manager'dan Android emülatörünü seç. Flutter
+yapılandırmasının **Additional run args** alanına
+`--dart-define=USE_FIREBASE_EMULATOR=true` ekleyip çalıştır. Android Studio
+terminalinden çalıştırıyorsan aynı parametreyi `flutter run -d <cihaz-kimliği>`
+komutunun sonuna ekle.
+
+Yerel Firebase arayüzü [127.0.0.1:4000](http://127.0.0.1:4000/) adresindedir.
+Emülatör doğrulama e-postası yerine bağlantıyı emülatör terminaline yazar.
 
 ## Testler
 
