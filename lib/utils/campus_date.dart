@@ -1,5 +1,3 @@
-// Display and calendar filtering use the campus's UTC+3 clock, regardless
-// of the device's local time zone.
 DateTime campusTime(DateTime instant) =>
     instant.toUtc().add(const Duration(hours: 3));
 

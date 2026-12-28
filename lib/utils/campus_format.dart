@@ -5,14 +5,12 @@ const shortMonths = [
   'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara',
 ];
 
-// Etkinlik saatini kampüs saatiyle "14:00" biçiminde yazar.
 String campusClock(DateTime instant) {
   final time = campusTime(instant);
   String two(int value) => value.toString().padLeft(2, '0');
   return '${two(time.hour)}:${two(time.minute)}';
 }
 
-// "Ayşe Nur Yılmaz" → "AY". Küçük "i" Türkçe kurala göre "İ" olur.
 String initials(String name) {
   final parts = name.trim().split(RegExp(r'\s+'))
     ..removeWhere((part) => part.isEmpty);
