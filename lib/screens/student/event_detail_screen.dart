@@ -109,7 +109,7 @@ class _EventDetail extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    EventArtwork(event.category, height: 160),
+                    EventArtwork(event.category, height: 200),
                     Padding(
                       padding: const EdgeInsets.all(24),
                       child: Column(
@@ -242,7 +242,14 @@ class _DetailRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 20, color: AppTheme.navy),
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: AppTheme.navyTint,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, size: 20, color: AppTheme.navy),
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

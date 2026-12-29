@@ -78,10 +78,14 @@ class ClubMark extends StatelessWidget {
         width: size,
         height: size,
         decoration: BoxDecoration(
-          color: style.background,
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [style.ink, style.accent],
+          ),
           borderRadius: BorderRadius.circular(AppTheme.controlRadius),
         ),
-        child: Icon(style.icon, color: style.ink, size: size * .49),
+        child: Icon(style.icon, color: AppTheme.white, size: size * .49),
       ),
     );
   }

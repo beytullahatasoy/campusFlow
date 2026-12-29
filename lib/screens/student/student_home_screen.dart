@@ -5,6 +5,7 @@ import '../../models/campus_event.dart';
 import '../../models/club.dart';
 import '../../models/favorites.dart';
 import '../../theme/app_theme.dart';
+import '../../theme/category_style.dart';
 import '../../widgets/club_card.dart';
 import '../../widgets/club_load_state.dart';
 import '../../widgets/empty_state.dart';
@@ -143,16 +144,27 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
           ),
           if (categories.isNotEmpty) ...[
             const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                for (final category in categories)
-                  ActionChip(
-                    label: Text(EventCategory.labelOf(category)),
-                    onPressed: () => widget.onBrowseEvents(category: category),
-                  ),
-              ],
+            // Tek satır: sığmayan kategoriler yana kaydırılır.
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                spacing: 8,
+                children: [
+                  for (final category in categories)
+                    ActionChip(
+                      avatar: Icon(
+                        categoryStyle(category).icon,
+                        size: 18,
+                        color: categoryStyle(category).ink,
+                      ),
+                      backgroundColor: categoryStyle(category).background,
+                      side: BorderSide.none,
+                      label: Text(EventCategory.labelOf(category)),
+                      onPressed: () =>
+                          widget.onBrowseEvents(category: category),
+                    ),
+                ],
+              ),
             ),
           ],
           const SizedBox(height: 14),
@@ -184,8 +196,20 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                       message: 'Yaklaşan etkinlik bulunmuyor.',
                       icon: Icons.event_busy_outlined,
                     )
-                  else
-                    for (final event in upcoming.take(3)) card(event),
+                  else ...[
+                    // En yakın etkinlik büyük görselle öne çıkar.
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: EventCard(
+                        event: upcoming.first,
+                        clubName: data.clubName(upcoming.first.clubId),
+                        now: now,
+                        favorites: widget.favorites,
+                        onTap: () => widget.onEvent(upcoming.first),
+                      ),
+                    ),
+                    for (final event in upcoming.skip(1).take(2)) card(event),
+                  ],
                 ],
               );
               final clubs = Column(
@@ -258,8 +282,21 @@ class _CampusBanner extends StatelessWidget {
                 excludeFromSemantics: true,
               ),
             ),
-            // Yazının okunması için fotoğrafın üstüne tek renk örtü.
-            const Positioned.fill(child: ColoredBox(color: Color(0xCC202B55))),
+            // Yazı solda: örtü solda koyu, sağda fotoğraf açık kalır.
+            const Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Color(0xF2202B55),
+                      Color(0xB3202B55),
+                      Color(0x1A202B55),
+                    ],
+                    stops: [0, .55, 1],
+                  ),
+                ),
+              ),
+            ),
             Padding(
               padding: const EdgeInsets.all(20),
               child: SizedBox(
