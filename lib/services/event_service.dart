@@ -70,6 +70,7 @@ class EventService {
   Future<void> create(CampusEvent event) => _events.add({
     ..._toData(event),
     'status': EventStatus.draft.name,
+    'draftTaskCount': 0,
     'createdAt': FieldValue.serverTimestamp(),
   });
 

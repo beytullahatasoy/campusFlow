@@ -1,6 +1,8 @@
 # campusFlow
 A Flutter-based campus event and student community management application.
 
+S1–S6 kod anlatımları ilgili aşamanın durumunu gösterir. Güncel davranış ve test sınırları için [proje planına](docs/CampusFlow_Proje_Plani.md) ve [teslim raporuna](docs/Teslim.md) bakın.
+
 ## Kurulum
 
 Flutter 3.47.5 (stable) ve Dart 3.13.4 ile kontrol edildi.
@@ -26,11 +28,7 @@ ve yönetici UID’leri ekle. Adımlar
 
 ### Güvenlik kuralları
 
-`firestore.rules` dosyası projeye yüklenmeden profil ekranı çalışmayabilir. Yetkili ekip üyesi bir kez şunu çalıştırır:
-
-```sh
-firebase deploy --only firestore:rules --project campusflow-71202
-```
+Canlı kurallar yalnız açık onayla yayımlanır. Önce [eski taslakların sayaçlarını doğrula](docs/Teslim.md#canlı-firebase). Eski istemciler yeni taslak yazma sözleşmesiyle uyumsuzdur.
 
 ### Google ile giriş (Android)
 
