@@ -21,6 +21,8 @@ Future<void> _pump(
         profileService: profiles ?? FakeProfileService(),
         clubService: FakeClubService(),
         membershipService: FakeMembershipService(),
+        eventService: FakeEventService(),
+        favoriteService: FakeFavoriteService(),
         useAuthEmulator: useAuthEmulator,
         clock: () => DateTime.utc(2027, 3, 11, 12),
       ),
@@ -267,6 +269,8 @@ void main() {
           profileService: profiles,
           clubService: FakeClubService(),
           membershipService: FakeMembershipService(),
+          eventService: FakeEventService(),
+          favoriteService: FakeFavoriteService(),
         ),
       ),
     );

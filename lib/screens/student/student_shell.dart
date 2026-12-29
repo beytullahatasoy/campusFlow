@@ -6,11 +6,10 @@ import '../../data/student_data.dart';
 import '../../models/campus_event.dart';
 import '../../models/club.dart';
 import '../../models/favorites.dart';
-import '../../services/club_service.dart';
-import '../../services/membership_service.dart';
+import '../../services/campus_services.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/brand_mark.dart';
-import '../manager/club_members_screen.dart';
+import '../manager/manager_panel_screen.dart';
 import 'club_detail_screen.dart';
 import 'club_list_screen.dart';
 import 'event_calendar_screen.dart';
@@ -45,11 +44,13 @@ class StudentShell extends StatefulWidget {
     this.onEditProfile,
     this.onOpenSettings,
     this.onSignOut,
-    this.clubService,
-    this.membershipService,
+    this.services,
     this.clubsLoading = false,
     this.clubsError,
     this.onRetryClubs,
+    this.eventsLoading = false,
+    this.eventsError,
+    this.onRetryEvents,
     super.key,
   });
 
@@ -61,11 +62,14 @@ class StudentShell extends StatefulWidget {
   final VoidCallback? onEditProfile;
   final VoidCallback? onOpenSettings;
   final VoidCallback? onSignOut;
-  final ClubService? clubService;
-  final MembershipService? membershipService;
+  // null ise (testlerdeki önizleme) veriler yalnızca bellekte tutulur.
+  final CampusServices? services;
   final bool clubsLoading;
   final Object? clubsError;
   final VoidCallback? onRetryClubs;
+  final bool eventsLoading;
+  final Object? eventsError;
+  final VoidCallback? onRetryEvents;
 
   @override
   State<StudentShell> createState() => _StudentShellState();
@@ -73,7 +77,12 @@ class StudentShell extends StatefulWidget {
 
 class _StudentShellState extends State<StudentShell> {
   // Favoriler bu State'e aittir: kullanıcı değişince State de yenilenir.
-  final _favorites = Favorites();
+  late final _favorites = Favorites(
+    service: widget.services?.favorites,
+    uid: widget.data.profile.uid,
+  );
+  // Üstte açılan sayfalar da canlı veriyi görsün diye veri bir notifier'da.
+  late final _data = ValueNotifier(widget.data);
   // Açık olan detay sayfaları; aynı sayfa üst üste açılmaz.
   final _openPages = <String>{};
   _StudentTab _tab = _StudentTab.home;
@@ -98,7 +107,17 @@ class _StudentShellState extends State<StudentShell> {
   void _refreshTime() => _now.value = widget.clock();
 
   @override
+  void didUpdateWidget(covariant StudentShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Çizim sırasında başka sayfayı yeniden çizdirmemek için çerçeve sonrası.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _data.value = widget.data;
+    });
+  }
+
+  @override
   void dispose() {
+    _data.dispose();
     _timer.cancel();
     _lifecycle.dispose();
     _now.dispose();
@@ -139,6 +158,7 @@ class _StudentShellState extends State<StudentShell> {
         favorites: _favorites,
         now: _now,
         participantName: widget.data.profile.displayName,
+        eventService: widget.services?.events,
       ),
     );
   }
@@ -146,21 +166,21 @@ class _StudentShellState extends State<StudentShell> {
   void _openClub(Club club) {
     _push(
       'club:${club.id}',
-      (_) => ValueListenableBuilder<DateTime>(
-        valueListenable: _now,
-        builder: (context, now, _) => ClubDetailScreen(
+      (_) => ListenableBuilder(
+        listenable: Listenable.merge([_now, _data]),
+        builder: (context, _) => ClubDetailScreen(
           club: club,
-          events: widget.data.events.where(
+          events: _data.value.events.where(
             (event) =>
                 event.clubId == club.id &&
                 event.status == EventStatus.published,
           ),
-          now: now,
+          now: _now.value,
           favorites: _favorites,
           onEvent: _openEvent,
-          clubService: widget.clubService,
-          membershipService: widget.membershipService,
-          profile: widget.data.profile,
+          clubService: widget.services?.clubs,
+          membershipService: widget.services?.memberships,
+          profile: _data.value.profile,
           onManage: _manageClub,
         ),
       ),
@@ -168,28 +188,23 @@ class _StudentShellState extends State<StudentShell> {
   }
 
   void _manageClub(Club club) {
-    final clubs = widget.clubService;
-    final memberships = widget.membershipService;
-    if (clubs == null || memberships == null) return;
+    final services = widget.services;
+    if (services == null) return;
     _push(
       'manage:${club.id}',
-      (_) =>
-          ClubMembersScreen(club: club, clubs: clubs, memberships: memberships),
+      (_) => ManagerPanelScreen(club: club, services: services),
     );
   }
 
   void _openCollection(StudentCollection collection) {
-    final clubs = widget.clubService;
-    final memberships = widget.membershipService;
-    if (collection == StudentCollection.clubs &&
-        clubs != null &&
-        memberships != null) {
+    final services = widget.services;
+    if (collection == StudentCollection.clubs && services != null) {
       _push(
         'collection:${collection.name}',
         (_) => MyClubsScreen(
           userId: widget.data.profile.uid,
-          clubs: clubs,
-          memberships: memberships,
+          clubs: services.clubs,
+          memberships: services.memberships,
           onClub: _openClub,
         ),
       );
@@ -197,12 +212,12 @@ class _StudentShellState extends State<StudentShell> {
     }
     _push(
       'collection:${collection.name}',
-      (_) => ValueListenableBuilder<DateTime>(
-        valueListenable: _now,
-        builder: (context, now, _) => ProfileCollectionScreen(
+      (_) => ListenableBuilder(
+        listenable: Listenable.merge([_now, _data]),
+        builder: (context, _) => ProfileCollectionScreen(
           collection: collection,
-          data: widget.data,
-          now: now,
+          data: _data.value,
+          now: _now.value,
           favorites: _favorites,
           onEvent: _openEvent,
           onClub: _openClub,
@@ -234,6 +249,9 @@ class _StudentShellState extends State<StudentShell> {
             onRetryClubs: widget.onRetryClubs,
             onEvent: _openEvent,
             onClub: _openClub,
+            eventsLoading: widget.eventsLoading,
+            eventsError: widget.eventsError,
+            onRetryEvents: widget.onRetryEvents,
             onBrowseEvents: _browseEvents,
             onBrowseClubs: () => _selectTab(_StudentTab.clubs),
             onOpenProfile: () => _selectTab(_StudentTab.profile),
@@ -247,6 +265,9 @@ class _StudentShellState extends State<StudentShell> {
           ),
           EventListScreen(
             data: data,
+            loading: widget.eventsLoading,
+            error: widget.eventsError,
+            onRetry: widget.onRetryEvents,
             now: now,
             favorites: _favorites,
             onEvent: _openEvent,
@@ -262,6 +283,7 @@ class _StudentShellState extends State<StudentShell> {
           ),
           StudentProfileScreen(
             data: data,
+            onManageClub: widget.services == null ? null : _manageClub,
             photoUrl: widget.photoUrl,
             onCollection: _openCollection,
             onEditProfile: widget.onEditProfile,

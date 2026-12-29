@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/campus_event.dart';
 import '../../models/favorites.dart';
+import '../../services/event_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/campus_date.dart';
 import '../../utils/campus_format.dart';
@@ -19,6 +20,7 @@ class EventDetailScreen extends StatelessWidget {
     required this.favorites,
     required this.now,
     this.participantName,
+    this.eventService,
     super.key,
   });
 
@@ -27,6 +29,48 @@ class EventDetailScreen extends StatelessWidget {
   final Favorites favorites;
   final ValueNotifier<DateTime> now;
   final String? participantName;
+  // Verilirse etkinlik canlı izlenir: iptal veya saat değişikliği hemen görünür.
+  final EventService? eventService;
+
+  @override
+  Widget build(BuildContext context) {
+    final service = eventService;
+    if (service == null) return _EventDetail(this, event);
+    return _LiveEventDetail(this, service);
+  }
+}
+
+class _LiveEventDetail extends StatefulWidget {
+  const _LiveEventDetail(this.screen, this.service);
+
+  final EventDetailScreen screen;
+  final EventService service;
+
+  @override
+  State<_LiveEventDetail> createState() => _LiveEventDetailState();
+}
+
+class _LiveEventDetailState extends State<_LiveEventDetail> {
+  late final _stream = widget.service.watchEvent(widget.screen.event.id);
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<CampusEvent?>(
+    stream: _stream,
+    builder: (context, snapshot) =>
+        _EventDetail(widget.screen, snapshot.data ?? widget.screen.event),
+  );
+}
+
+class _EventDetail extends StatelessWidget {
+  const _EventDetail(this.screen, this.event);
+
+  final EventDetailScreen screen;
+  final CampusEvent event;
+
+  String get clubName => screen.clubName;
+  Favorites get favorites => screen.favorites;
+  ValueNotifier<DateTime> get now => screen.now;
+  String? get participantName => screen.participantName;
 
   Future<void> _openForm(BuildContext context) async {
     final validated = await Navigator.of(context).push<bool>(
@@ -127,7 +171,7 @@ class EventDetailScreen extends StatelessWidget {
                                 : Icons.place_outlined,
                             title: 'Konum',
                             label: event.type == EventType.online
-                                ? '${event.type.label} · Örnek bağlantı: ${event.venue}'
+                                ? '${event.type.label} · ${event.venue}'
                                 : '${event.type.label} · ${event.venue}',
                           ),
                           if (event.speaker case final speaker?)

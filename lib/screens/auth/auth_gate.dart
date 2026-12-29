@@ -2,12 +2,15 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../data/sample_events.dart';
 import '../../data/student_data.dart';
-import '../../models/user_profile.dart';
+import '../../models/campus_event.dart';
 import '../../models/club.dart';
+import '../../models/user_profile.dart';
 import '../../services/auth_service.dart';
+import '../../services/campus_services.dart';
 import '../../services/club_service.dart';
+import '../../services/event_service.dart';
+import '../../services/favorite_service.dart';
 import '../../services/membership_service.dart';
 import '../../services/profile_service.dart';
 import '../../utils/error_messages.dart';
@@ -27,6 +30,8 @@ class AuthGate extends StatefulWidget {
     this.profileService,
     this.clubService,
     this.membershipService,
+    this.eventService,
+    this.favoriteService,
     this.useAuthEmulator = false,
     this.clock = DateTime.now,
     super.key,
@@ -37,6 +42,8 @@ class AuthGate extends StatefulWidget {
   final ProfileService? profileService;
   final ClubService? clubService;
   final MembershipService? membershipService;
+  final EventService? eventService;
+  final FavoriteService? favoriteService;
   final bool useAuthEmulator;
   final DateTime Function() clock;
 
@@ -49,14 +56,17 @@ class _AuthGateState extends State<AuthGate> {
   late final ProfileService _profiles =
       widget.profileService ?? ProfileService();
 
-  late final _clubs = widget.clubService ?? ClubService();
-  late final _memberships = widget.membershipService ?? MembershipService();
-  // Etkinlikler S3'e kadar örnek veriden gelir.
-  late final _events = sampleEvents(widget.clock());
+  late final _services = CampusServices(
+    clubs: widget.clubService ?? ClubService(),
+    memberships: widget.membershipService ?? MembershipService(),
+    events: widget.eventService ?? EventService(),
+    favorites: widget.favoriteService ?? FavoriteService(),
+  );
 
   StreamSubscription<AuthUser?>? _subscription;
   Stream<UserProfile?>? _profileStream;
   Stream<List<Club>>? _clubStream;
+  Stream<List<CampusEvent>>? _eventStream;
   String? _uid;
   bool _ready = false;
 
@@ -85,6 +95,7 @@ class _AuthGateState extends State<AuthGate> {
         _uid = user?.uid;
         _profileStream = null;
         _clubStream = null;
+        _eventStream = null;
       }
     });
   }
@@ -169,27 +180,36 @@ class _AuthGateState extends State<AuthGate> {
           );
         }
 
-        _clubStream ??= _clubs.watchAll();
+        _clubStream ??= _services.clubs.watchAll();
+        _eventStream ??= _services.events.watchPublic();
+        // İç içe StreamBuilder: topluluk veya etkinlik değişince ekran güncellenir.
         return StreamBuilder<List<Club>>(
           key: ValueKey(user.uid),
           stream: _clubStream,
-          builder: (context, clubs) => StudentShell(
-            key: ValueKey(user.uid),
-            clock: widget.clock,
-            data: StudentData(
-              clubs: clubs.data ?? const [],
-              events: _events,
-              profile: saved,
+          builder: (context, clubs) => StreamBuilder<List<CampusEvent>>(
+            stream: _eventStream,
+            builder: (context, events) => StudentShell(
+              key: ValueKey(user.uid),
+              clock: widget.clock,
+              data: StudentData(
+                clubs: clubs.data ?? const [],
+                events: events.data ?? const [],
+                profile: saved,
+              ),
+              services: _services,
+              clubsLoading: clubs.connectionState == ConnectionState.waiting,
+              clubsError: clubs.error,
+              onRetryClubs: () =>
+                  setState(() => _clubStream = _services.clubs.watchAll()),
+              eventsLoading: events.connectionState == ConnectionState.waiting,
+              eventsError: events.error,
+              onRetryEvents: () =>
+                  setState(() => _eventStream = _services.events.watchPublic()),
+              photoUrl: user.photoUrl,
+              onEditProfile: () => _editProfile(user, saved),
+              onOpenSettings: () => _openSettings(user),
+              onSignOut: _signOut,
             ),
-            clubService: _clubs,
-            membershipService: _memberships,
-            clubsLoading: clubs.connectionState == ConnectionState.waiting,
-            clubsError: clubs.error,
-            onRetryClubs: () => setState(() => _clubStream = _clubs.watchAll()),
-            photoUrl: user.photoUrl,
-            onEditProfile: () => _editProfile(user, saved),
-            onOpenSettings: () => _openSettings(user),
-            onSignOut: _signOut,
           ),
         );
       },

@@ -19,9 +19,9 @@ başlat ve `lib/main.dart` dosyasını Flutter yapılandırmasıyla çalıştır
 komutunu da kullanabilirsin.
 
 Uygulama `campusflow-71202` Firebase projesine bağlanır. Hesaplar Firebase
-Authentication üzerinden çalışır. Profiller, topluluklar ve üyelikler Firestore
-üzerinden okunur. Etkinlikler S3’e kadar örnek veridir. S2’yi yerelde denemek
-için emülatöre topluluk ve yönetici UID’leri ekle. Adımlar
+Authentication üzerinden çalışır. Profiller, topluluklar, üyelikler, etkinlikler
+ve favoriler Firestore üzerinden okunur. Yerelde denemek için emülatöre topluluk
+ve yönetici UID’leri ekle. Adımlar
 [S2 kod anlatımında](docs/S2_Kod_Anlatimi.md) yer alır.
 
 ### Güvenlik kuralları
@@ -106,4 +106,4 @@ Güvenlik kuralı testleri:
 cd firestore_tests && npm test
 ```
 
-[Proje planı](docs/CampusFlow_Proje_Plani.md) · [S1 kod anlatımı](docs/S1_Kod_Anlatimi.md)
+[Proje planı](docs/CampusFlow_Proje_Plani.md) · [S1](docs/S1_Kod_Anlatimi.md) · [S2](docs/S2_Kod_Anlatimi.md) · [S3](docs/S3_Kod_Anlatimi.md)

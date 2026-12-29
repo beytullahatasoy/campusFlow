@@ -27,6 +27,9 @@ class StudentHomeScreen extends StatefulWidget {
     this.clubsLoading = false,
     this.clubsError,
     this.onRetryClubs,
+    this.eventsLoading = false,
+    this.eventsError,
+    this.onRetryEvents,
     super.key,
   });
 
@@ -44,6 +47,9 @@ class StudentHomeScreen extends StatefulWidget {
   final bool clubsLoading;
   final Object? clubsError;
   final VoidCallback? onRetryClubs;
+  final bool eventsLoading;
+  final Object? eventsError;
+  final VoidCallback? onRetryEvents;
 
   @override
   State<StudentHomeScreen> createState() => _StudentHomeScreenState();
@@ -166,7 +172,12 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                     onSeeAll: () => widget.onBrowseEvents(),
                   ),
                   const SizedBox(height: 10),
-                  if (upcoming.isEmpty)
+                  if (widget.eventsLoading || widget.eventsError != null)
+                    ClubLoadState(
+                      error: widget.eventsError,
+                      onRetry: widget.onRetryEvents,
+                    )
+                  else if (upcoming.isEmpty)
                     const EmptyState(
                       message: 'Yaklaşan etkinlik bulunmuyor.',
                       icon: Icons.event_busy_outlined,
@@ -217,12 +228,6 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                 ],
               );
             },
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Etkinlik bilgileri şimdilik örnek veridir.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: AppTheme.muted, fontSize: 13),
           ),
         ],
       ),

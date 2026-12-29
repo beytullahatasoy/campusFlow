@@ -1,11 +1,15 @@
 import 'dart:async';
 
 import 'package:campus_flow/data/sample_clubs.dart';
+import 'package:campus_flow/data/sample_events.dart';
+import 'package:campus_flow/models/campus_event.dart';
 import 'package:campus_flow/models/club.dart';
 import 'package:campus_flow/models/membership.dart';
 import 'package:campus_flow/models/user_profile.dart';
 import 'package:campus_flow/services/auth_service.dart';
 import 'package:campus_flow/services/club_service.dart';
+import 'package:campus_flow/services/event_service.dart';
+import 'package:campus_flow/services/favorite_service.dart';
 import 'package:campus_flow/services/membership_service.dart';
 import 'package:campus_flow/services/profile_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -92,6 +96,81 @@ class FakeMembershipService implements MembershipService {
       status: status,
       createdAt: membership.createdAt,
     );
+    _changes.add(null);
+  }
+}
+
+class FakeEventService implements EventService {
+  FakeEventService([Iterable<CampusEvent>? events])
+    : items = List.of(events ?? sampleEvents(DateTime.utc(2027, 3, 11, 12)));
+
+  final List<CampusEvent> items;
+  final _changes = StreamController<void>.broadcast();
+  int _nextId = 0;
+
+  Stream<List<CampusEvent>> _watch(bool Function(CampusEvent) matches) async* {
+    yield items.where(matches).toList();
+    yield* _changes.stream.map((_) => items.where(matches).toList());
+  }
+
+  @override
+  Stream<List<CampusEvent>> watchPublic() =>
+      _watch((event) => event.status != EventStatus.draft);
+
+  @override
+  Stream<List<CampusEvent>> watchForClub(String clubId) =>
+      _watch((event) => event.clubId == clubId);
+
+  @override
+  Stream<CampusEvent?> watchEvent(String eventId) =>
+      _watch((event) => event.id == eventId).map((list) => list.firstOrNull);
+
+  void _put(String id, Map<String, Object?> changes, CampusEvent base) {
+    final event = CampusEvent.fromMap(id, {...base.toMap(), ...changes});
+    final index = items.indexWhere((item) => item.id == id);
+    index < 0 ? items.add(event) : items[index] = event;
+    _changes.add(null);
+  }
+
+  CampusEvent _find(String id) => items.firstWhere((event) => event.id == id);
+
+  @override
+  Future<void> create(CampusEvent event) async =>
+      _put('yeni-${_nextId++}', {'status': 'draft'}, event);
+
+  @override
+  Future<void> update(CampusEvent event) async => _put(event.id, {}, event);
+
+  @override
+  Future<void> changeStatus(String eventId, EventStatus status) async =>
+      _put(eventId, {'status': status.name}, _find(eventId));
+
+  @override
+  Future<void> delete(String eventId) async {
+    items.removeWhere((event) => event.id == eventId);
+    _changes.add(null);
+  }
+}
+
+class FakeFavoriteService implements FavoriteService {
+  final _items = <String, Set<String>>{};
+  final _changes = StreamController<void>.broadcast();
+
+  @override
+  Stream<Set<String>> watch(String uid) async* {
+    yield {...?_items[uid]};
+    yield* _changes.stream.map((_) => {...?_items[uid]});
+  }
+
+  @override
+  Future<void> add(String uid, String eventId) async {
+    (_items[uid] ??= {}).add(eventId);
+    _changes.add(null);
+  }
+
+  @override
+  Future<void> remove(String uid, String eventId) async {
+    _items[uid]?.remove(eventId);
     _changes.add(null);
   }
 }
@@ -241,7 +320,13 @@ class FakeProfileService implements ProfileService {
         code: 'permission-denied',
       );
     }
-    if (!silent) yield saved;
+    // Belge kimliği istenen UID'dir; gerçek servisteki gibi.
+    final profile = saved;
+    if (!silent) {
+      yield profile == null
+          ? null
+          : UserProfile.fromMap(uid, profile.toMap());
+    }
     yield* _changes.stream;
   }
 

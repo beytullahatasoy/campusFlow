@@ -139,9 +139,7 @@ test('a hand made document without createdAt can be completed once', async () =>
 
 test('other collections stay closed, even for verified users', async () => {
   for (const path of [
-    'events/e1',
     'registrations/e1_ayse',
-    'users/ayse/favorites/e1',
     'tasks/t1',
     'reports/e1',
   ]) {
@@ -268,4 +266,105 @@ test('the assigned manager can reject, approve and remove; the owner can reapply
   assert.equal(current.status, 'pending');
   assert.ok(current.createdAt.isEqual(original.createdAt));
   assert.equal(current.displayName, original.displayName);
+});
+
+// ---- S3: etkinlikler ve favoriler ----
+
+const hours = (n) => Timestamp.fromMillis(Date.now() + n * 3600 * 1000);
+
+const eventData = (changes = {}) => ({
+  clubId: 'yazilim', title: 'Flutter Atölyesi', description: 'İlk uygulama',
+  category: 'technology', startsAt: hours(24), endsAt: hours(26),
+  type: 'physical', venue: 'Lab 1', outdoor: false, speaker: null,
+  imageUrl: null, status: 'draft', createdAt: serverTimestamp(), ...changes,
+});
+
+// Kuralları atlayarak hazır bir etkinlik ekler.
+const seedEvent = (id, changes = {}) =>
+  env.withSecurityRulesDisabled((context) => setDoc(
+    doc(context.firestore(), 'events', id),
+    eventData({ status: 'published', createdAt: hours(-48), ...changes }),
+  ));
+
+const eventDoc = (uid, id = 'e1') => doc(as(uid), 'events', id);
+
+test('only the assigned manager creates valid drafts', async () => {
+  await seedClubs();
+  await assertFails(setDoc(eventDoc('ayse'), eventData()));
+  await assertFails(setDoc(eventDoc('yoneticiB'), eventData()));
+  for (const bad of [
+    { status: 'published' },
+    { title: 'ab' },
+    { endsAt: hours(23) },
+    { category: 'muzik' },
+    { type: 'online', venue: 'Lab 1' },
+    { imageUrl: 'http://example.org/a.png' },
+    { createdAt: hours(-1) },
+    { kontenjan: 5 },
+  ]) {
+    await assertFails(setDoc(eventDoc('yoneticiA'), eventData(bad)));
+  }
+  await assertSucceeds(setDoc(eventDoc('yoneticiA'), eventData()));
+  await assertSucceeds(setDoc(eventDoc('yoneticiA', 'e2'),
+    eventData({ type: 'online', venue: 'https://example.org/oda' })));
+});
+
+test('drafts are hidden; public queries must filter by status', async () => {
+  await seedClubs();
+  await seedEvent('taslak', { status: 'draft' });
+  await seedEvent('yayin');
+  await assertFails(getDoc(eventDoc('ayse', 'taslak')));
+  await assertFails(getDoc(eventDoc('yoneticiB', 'taslak')));
+  await assertSucceeds(getDoc(eventDoc('yoneticiA', 'taslak')));
+  await assertSucceeds(getDoc(eventDoc('ayse', 'yayin')));
+  const events = (uid) => collection(as(uid), 'events');
+  const publicQuery = query(events('ayse'),
+    where('status', 'in', ['published', 'cancelled', 'completed']));
+  assert.equal((await assertSucceeds(getDocs(publicQuery))).size, 1);
+  await assertFails(getDocs(events('ayse')));
+  const own = query(events('yoneticiA'), where('clubId', '==', 'yazilim'));
+  assert.equal((await assertSucceeds(getDocs(own))).size, 2);
+  await assertFails(getDocs(
+    query(events('yoneticiB'), where('clubId', '==', 'yazilim'))));
+});
+
+test('status moves only along the allowed lifecycle', async () => {
+  await seedClubs();
+  await seedEvent('e1', { status: 'draft' });
+  const own = eventDoc('yoneticiA');
+  await assertFails(updateDoc(own, { status: 'completed' }));
+  await assertFails(updateDoc(own, { status: 'cancelled' }));
+  await assertFails(updateDoc(own, { clubId: 'fotograf' }));
+  await assertSucceeds(updateDoc(own, { title: 'Yeni başlık' }));
+  await assertFails(updateDoc(eventDoc('yoneticiB'), { status: 'published' }));
+  await assertSucceeds(updateDoc(own, { status: 'published' }));
+  await assertFails(updateDoc(own, { status: 'draft' }));
+  // Bitmemiş etkinlik tamamlanamaz.
+  await assertFails(updateDoc(own, { status: 'completed' }));
+  await assertSucceeds(updateDoc(own, { venue: 'Lab 2' }));
+  await assertFails(updateDoc(own, { endsAt: hours(1) }));
+  await assertFails(deleteDoc(own));
+  await assertSucceeds(updateDoc(own, { status: 'cancelled' }));
+  await assertFails(updateDoc(own, { status: 'published' }));
+  await assertFails(updateDoc(own, { title: 'Arşiv değişmez' }));
+
+  await seedEvent('e2', { startsAt: hours(-3), endsAt: hours(-1) });
+  await assertSucceeds(updateDoc(eventDoc('yoneticiA', 'e2'), { status: 'completed' }));
+  await seedEvent('e3', { status: 'draft', startsAt: hours(-3), endsAt: hours(-1) });
+  await assertFails(updateDoc(eventDoc('yoneticiA', 'e3'), { status: 'published' }));
+  await assertFails(deleteDoc(eventDoc('yoneticiB', 'e3')));
+  await assertSucceeds(deleteDoc(eventDoc('yoneticiA', 'e3')));
+});
+
+test('favorites belong only to their owner', async () => {
+  const own = doc(as('ayse'), 'users/ayse/favorites/e1');
+  const data = { eventId: 'e1', savedAt: serverTimestamp() };
+  await assertSucceeds(setDoc(own, data));
+  await assertSucceeds(getDocs(collection(as('ayse'), 'users/ayse/favorites')));
+  await assertFails(getDocs(collection(as('mehmet'), 'users/ayse/favorites')));
+  await assertFails(setDoc(doc(as('mehmet'), 'users/ayse/favorites/e2'),
+    { eventId: 'e2', savedAt: serverTimestamp() }));
+  await assertFails(setDoc(doc(as('ayse'), 'users/ayse/favorites/e2'), data));
+  await assertFails(setDoc(own, { ...data, not: 'x' }));
+  await assertSucceeds(deleteDoc(own));
 });

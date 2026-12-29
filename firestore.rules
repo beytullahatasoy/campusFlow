@@ -129,6 +129,81 @@ service cloud.firestore {
       allow update: if isVerified() && isMemberStatusChange();
     }
 
-    // Etkinlik, yoklama, rapor ve görevler için istemci erişimi kapalıdır.
+    // ---- S3: etkinlikler ve favoriler ----
+
+    function eventPath(eventId) {
+      return /databases/$(database)/documents/events/$(eventId);
+    }
+
+    function isHttpsLink(value) {
+      return value is string && value.size() <= 300
+        && value.matches('https://[^ ]+');
+    }
+
+    // Yazılmak istenen etkinliğin alanları ve türleri geçerli mi?
+    function isValidEvent() {
+      let data = request.resource.data;
+      let fields = ['clubId', 'title', 'description', 'category', 'startsAt',
+                    'endsAt', 'type', 'venue', 'outdoor', 'speaker',
+                    'imageUrl', 'status', 'createdAt'];
+      return data.keys().hasAll(fields) && data.keys().hasOnly(fields)
+        && isText(data.title, 3, 120)
+        && isText(data.description, 1, 2000)
+        && data.category in ['technology', 'arts', 'sports']
+        && data.startsAt is timestamp && data.endsAt is timestamp
+        && data.endsAt > data.startsAt
+        && ((data.type == 'physical' && isText(data.venue, 1, 300))
+          || (data.type == 'online' && isHttpsLink(data.venue)))
+        && data.outdoor is bool
+        && (data.speaker == null || isText(data.speaker, 1, 120))
+        && (data.imageUrl == null || isHttpsLink(data.imageUrl));
+    }
+
+    // İzinli durum geçişleri: draft → published → completed,
+    // published → cancelled. Arşivlenen etkinlik değiştirilemez.
+    function isEventUpdate() {
+      let before = resource.data;
+      let after = request.resource.data;
+      let changed = after.diff(before).affectedKeys();
+      return after.clubId == before.clubId
+        && after.createdAt == before.createdAt
+        && (
+          (before.status == 'draft' && after.status == 'draft'
+            && isValidEvent())
+          || (before.status == 'draft' && after.status == 'published'
+            && isValidEvent() && after.endsAt > request.time)
+          || (before.status == 'published' && after.status == 'published'
+            && isValidEvent())
+          || (before.status == 'published' && changed.hasOnly(['status'])
+            && (after.status == 'cancelled'
+              || (after.status == 'completed'
+                && before.endsAt <= request.time)))
+        );
+    }
+
+    match /events/{eventId} {
+      // Taslağı yalnızca yetkili yönetici görür.
+      allow get, list: if (isVerified()
+          && resource.data.status in ['published', 'cancelled', 'completed'])
+        || isClubAdmin(resource.data.clubId);
+      allow create: if isClubAdmin(request.resource.data.clubId)
+        && isValidEvent()
+        && request.resource.data.status == 'draft'
+        && request.resource.data.createdAt == request.time;
+      allow update: if isClubAdmin(resource.data.clubId) && isEventUpdate();
+      allow delete: if isClubAdmin(resource.data.clubId)
+        && resource.data.status == 'draft';
+    }
+
+    match /users/{userId}/favorites/{eventId} {
+      allow get, list, delete: if isOwner(userId);
+      allow create, update: if isOwner(userId)
+        && request.resource.data.keys().hasAll(['eventId', 'savedAt'])
+        && request.resource.data.keys().hasOnly(['eventId', 'savedAt'])
+        && request.resource.data.eventId == eventId
+        && request.resource.data.savedAt == request.time;
+    }
+
+    // Görev, katılım ve rapor için istemci erişimi kapalıdır.
   }
 }

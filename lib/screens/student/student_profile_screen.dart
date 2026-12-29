@@ -38,11 +38,14 @@ class StudentProfileScreen extends StatelessWidget {
     this.onEditProfile,
     this.onOpenSettings,
     this.onSignOut,
+    this.onManageClub,
     super.key,
   });
 
   final StudentData data;
   final ValueChanged<StudentCollection> onCollection;
+  // Yönetici olunan topluluklar için panel açar.
+  final ValueChanged<Club>? onManageClub;
   final String? photoUrl;
   final VoidCallback? onEditProfile;
   final VoidCallback? onOpenSettings;
@@ -133,6 +136,25 @@ class StudentProfileScreen extends StatelessWidget {
     final menu = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (onManageClub != null)
+          for (final club in data.clubs.where(
+            (club) => club.adminUids.contains(profile.uid),
+          ))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: AppCard(
+                child: ListTile(
+                  leading: const Icon(
+                    Icons.dashboard_outlined,
+                    color: AppTheme.navy,
+                  ),
+                  title: const Text('Yönetim paneli'),
+                  subtitle: Text(club.name),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => onManageClub!(club),
+                ),
+              ),
+            ),
         AppCard(
           child: Column(
             children: [
@@ -236,7 +258,7 @@ class ProfileCollectionScreen extends StatelessWidget {
             builder: (context, ids, _) => _events(
               ids,
               'Etkinliklerdeki kalp simgesine dokunarak favorilerine '
-              'ekleyebilirsin. Favoriler şimdilik uygulama kapanınca silinir.',
+              'ekleyebilirsin.',
             ),
           ),
           StudentCollection.tasks => const EmptyState(
