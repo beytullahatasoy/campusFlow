@@ -37,6 +37,7 @@ void main() {
     events: FakeEventService(),
     favorites: FakeFavoriteService(),
     tasks: tasks,
+    registrations: FakeRegistrationService(),
   );
 
   EventTask task(String? assignee) => EventTask(

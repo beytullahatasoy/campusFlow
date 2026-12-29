@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../data/student_data.dart';
 import '../../models/campus_event.dart';
 import '../../models/club.dart';
+import '../../models/registration.dart';
 import '../../models/user_profile.dart';
 import '../../services/auth_service.dart';
 import '../../services/campus_services.dart';
@@ -13,6 +14,7 @@ import '../../services/event_service.dart';
 import '../../services/favorite_service.dart';
 import '../../services/membership_service.dart';
 import '../../services/profile_service.dart';
+import '../../services/registration_service.dart';
 import '../../services/task_service.dart';
 import '../../utils/error_messages.dart';
 import '../../widgets/confirm_sign_out.dart';
@@ -34,6 +36,7 @@ class AuthGate extends StatefulWidget {
     this.eventService,
     this.favoriteService,
     this.taskService,
+    this.registrationService,
     this.useAuthEmulator = false,
     this.clock = DateTime.now,
     super.key,
@@ -47,6 +50,7 @@ class AuthGate extends StatefulWidget {
   final EventService? eventService;
   final FavoriteService? favoriteService;
   final TaskService? taskService;
+  final RegistrationService? registrationService;
   final bool useAuthEmulator;
   final DateTime Function() clock;
 
@@ -65,12 +69,14 @@ class _AuthGateState extends State<AuthGate> {
     events: widget.eventService ?? EventService(),
     favorites: widget.favoriteService ?? FavoriteService(),
     tasks: widget.taskService ?? TaskService(),
+    registrations: widget.registrationService ?? RegistrationService(),
   );
 
   StreamSubscription<AuthUser?>? _subscription;
   Stream<UserProfile?>? _profileStream;
   Stream<List<Club>>? _clubStream;
   Stream<List<CampusEvent>>? _eventStream;
+  Stream<List<Registration>>? _registrationStream;
   String? _uid;
   bool _ready = false;
 
@@ -100,6 +106,7 @@ class _AuthGateState extends State<AuthGate> {
         _profileStream = null;
         _clubStream = null;
         _eventStream = null;
+        _registrationStream = null;
       }
     });
   }
@@ -186,33 +193,42 @@ class _AuthGateState extends State<AuthGate> {
 
         _clubStream ??= _services.clubs.watchAll();
         _eventStream ??= _services.events.watchPublic();
+        _registrationStream ??= _services.registrations.watchForUser(user.uid);
         // İç içe StreamBuilder: topluluk veya etkinlik değişince ekran güncellenir.
         return StreamBuilder<List<Club>>(
           key: ValueKey(user.uid),
           stream: _clubStream,
           builder: (context, clubs) => StreamBuilder<List<CampusEvent>>(
             stream: _eventStream,
-            builder: (context, events) => StudentShell(
-              key: ValueKey(user.uid),
-              clock: widget.clock,
-              data: StudentData(
-                clubs: clubs.data ?? const [],
-                events: events.data ?? const [],
-                profile: saved,
+            builder: (context, events) => StreamBuilder<List<Registration>>(
+              stream: _registrationStream,
+              builder: (context, registrations) => StudentShell(
+                key: ValueKey(user.uid),
+                clock: widget.clock,
+                data: StudentData(
+                  clubs: clubs.data ?? const [],
+                  events: events.data ?? const [],
+                  profile: saved,
+                  registeredEventIds: (registrations.data ?? const []).map(
+                    (item) => item.eventId,
+                  ),
+                ),
+                services: _services,
+                clubsLoading: clubs.connectionState == ConnectionState.waiting,
+                clubsError: clubs.error,
+                onRetryClubs: () =>
+                    setState(() => _clubStream = _services.clubs.watchAll()),
+                eventsLoading:
+                    events.connectionState == ConnectionState.waiting,
+                eventsError: events.error,
+                onRetryEvents: () => setState(
+                  () => _eventStream = _services.events.watchPublic(),
+                ),
+                photoUrl: user.photoUrl,
+                onEditProfile: () => _editProfile(user, saved),
+                onOpenSettings: () => _openSettings(user),
+                onSignOut: _signOut,
               ),
-              services: _services,
-              clubsLoading: clubs.connectionState == ConnectionState.waiting,
-              clubsError: clubs.error,
-              onRetryClubs: () =>
-                  setState(() => _clubStream = _services.clubs.watchAll()),
-              eventsLoading: events.connectionState == ConnectionState.waiting,
-              eventsError: events.error,
-              onRetryEvents: () =>
-                  setState(() => _eventStream = _services.events.watchPublic()),
-              photoUrl: user.photoUrl,
-              onEditProfile: () => _editProfile(user, saved),
-              onOpenSettings: () => _openSettings(user),
-              onSignOut: _signOut,
             ),
           ),
         );

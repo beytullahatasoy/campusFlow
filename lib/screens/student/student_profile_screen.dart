@@ -19,7 +19,7 @@ enum StudentCollection {
   registrations(
     'Katılımlarım',
     Icons.event_available_outlined,
-    'Etkinlik kaydı henüz açılmadı',
+    'Kayıtlı etkinliklerin ve yoklama',
   ),
   favorites('Favorilerim', Icons.favorite_border, 'Beğendiğin etkinlikler'),
   tasks(

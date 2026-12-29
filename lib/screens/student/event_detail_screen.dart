@@ -2,16 +2,17 @@ import 'package:flutter/material.dart';
 
 import '../../models/campus_event.dart';
 import '../../models/favorites.dart';
+import '../../models/user_profile.dart';
 import '../../services/event_service.dart';
+import '../../services/registration_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/campus_date.dart';
 import '../../utils/campus_format.dart';
-import '../../widgets/app_button.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/event_artwork.dart';
 import '../../widgets/event_status_label.dart';
 import '../../widgets/favorite_button.dart';
-import 'participation_form_screen.dart';
+import 'registration_card.dart';
 
 class EventDetailScreen extends StatelessWidget {
   const EventDetailScreen({
@@ -19,7 +20,8 @@ class EventDetailScreen extends StatelessWidget {
     required this.clubName,
     required this.favorites,
     required this.now,
-    this.participantName,
+    this.profile,
+    this.registrationService,
     this.eventService,
     super.key,
   });
@@ -28,7 +30,8 @@ class EventDetailScreen extends StatelessWidget {
   final String clubName;
   final Favorites favorites;
   final ValueNotifier<DateTime> now;
-  final String? participantName;
+  final UserProfile? profile;
+  final RegistrationService? registrationService;
   // Verilirse etkinlik canlı izlenir: iptal veya saat değişikliği hemen görünür.
   final EventService? eventService;
 
@@ -70,29 +73,6 @@ class _EventDetail extends StatelessWidget {
   String get clubName => screen.clubName;
   Favorites get favorites => screen.favorites;
   ValueNotifier<DateTime> get now => screen.now;
-  String? get participantName => screen.participantName;
-
-  Future<void> _openForm(BuildContext context) async {
-    final validated = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) =>
-            ParticipationFormScreen(event: event, initialName: participantName),
-      ),
-    );
-    if (!context.mounted || validated != true) return;
-
-    // Form açıkken etkinlik başlamış olabilir.
-    final open = event.acceptsParticipation(now.value);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          open
-              ? 'Örnek form doğrulandı. Bilgiler gönderilmedi.'
-              : 'Etkinlik başladığı için katılım alınmıyor.',
-        ),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -193,31 +173,17 @@ class _EventDetail extends StatelessWidget {
                             event.description,
                             style: theme.textTheme.bodyLarge,
                           ),
-                          ValueListenableBuilder<DateTime>(
-                            valueListenable: now,
-                            builder: (context, time, _) {
-                              if (!event.acceptsParticipation(time)) {
-                                // Düğmenin neden olmadığı açıkça yazılır.
-                                return const Padding(
-                                  padding: EdgeInsets.only(top: 20),
-                                  child: Text(
-                                    'Bu etkinlik için katılım alınmıyor.',
-                                    style: TextStyle(color: AppTheme.muted),
-                                  ),
-                                );
-                              }
-                              return Padding(
-                                padding: const EdgeInsets.only(top: 24),
-                                child: SizedBox(
-                                  width: double.infinity,
-                                  child: AppButton(
-                                    label: 'Örnek katılım formu',
-                                    onPressed: () => _openForm(context),
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
+                          if ((screen.registrationService, screen.profile)
+                              case (final service?, final profile?))
+                            Padding(
+                              padding: const EdgeInsets.only(top: 24),
+                              child: RegistrationCard(
+                                event: event,
+                                now: now,
+                                profile: profile,
+                                service: service,
+                              ),
+                            ),
                         ],
                       ),
                     ),

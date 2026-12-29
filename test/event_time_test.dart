@@ -2,11 +2,13 @@ import 'package:campus_flow/data/student_data.dart';
 import 'package:campus_flow/main.dart';
 import 'package:campus_flow/models/campus_event.dart';
 import 'package:campus_flow/screens/student/student_shell.dart';
+import 'package:campus_flow/services/campus_services.dart';
 import 'package:campus_flow/utils/turkish_search.dart';
 import 'package:campus_flow/utils/validators.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'fakes.dart';
 import 'sample_student_data.dart';
 
 final _start = DateTime.utc(2027, 3, 11, 12);
@@ -72,18 +74,29 @@ void main() {
     var now = _start.subtract(const Duration(minutes: 1));
     await tester.pumpWidget(
       CampusFlowApp(
-        home: StudentShell(data: _dataWith(_event()), clock: () => now),
+        home: StudentShell(
+          data: _dataWith(_event()),
+          clock: () => now,
+          services: CampusServices(
+            clubs: FakeClubService(),
+            memberships: FakeMembershipService(),
+            events: FakeEventService([_event()]),
+            favorites: FakeFavoriteService(),
+            tasks: FakeTaskService(),
+            registrations: FakeRegistrationService(),
+          ),
+        ),
       ),
     );
     await tester.ensureVisible(find.text('Deneme Etkinliği'));
     await tester.tap(find.text('Deneme Etkinliği'));
     await tester.pumpAndSettle();
-    expect(find.text('Örnek katılım formu'), findsOneWidget);
+    expect(find.text('Kayıt ol'), findsOneWidget);
 
     now = _start.add(const Duration(minutes: 1));
     await tester.pump(const Duration(seconds: 30));
     expect(find.text('Devam ediyor'), findsOneWidget);
-    expect(find.text('Örnek katılım formu'), findsNothing);
+    expect(find.text('Kayıt ol'), findsNothing);
 
     // Devam eden etkinlik ana sayfada görünmeye devam eder.
     await tester.tap(find.byType(BackButton));

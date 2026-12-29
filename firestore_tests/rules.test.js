@@ -139,7 +139,6 @@ test('a hand made document without createdAt can be completed once', async () =>
 
 test('other collections stay closed, even for verified users', async () => {
   for (const path of [
-    'registrations/e1_ayse',
     'reports/e1',
   ]) {
     await assertFails(getDoc(doc(as('ayse'), path)));
@@ -423,4 +422,63 @@ test('an assignee changes only the status and loses access with membership', asy
   await assertFails(updateDoc(taskDoc('ayse'), { status: 'todo' }));
   // Üyelik bitse de yönetici görevi güncelleyebilir.
   await assertSucceeds(updateDoc(taskDoc('yoneticiA'), { status: 'todo' }));
+});
+
+// ---- S5: kayıt ve yoklama ----
+
+const registration = (changes = {}) => ({
+  eventId: 'e1', clubId: 'yazilim', userId: 'ayse', displayName: 'Ayşe Yılmaz',
+  attendance: 'unmarked', createdAt: serverTimestamp(), ...changes,
+});
+const registrationDoc = (uid, id = 'e1_ayse') => doc(as(uid), 'registrations', id);
+
+test('students register only for themselves, once, before the event starts', async () => {
+  await seedClubs();
+  await createOwn();
+  await seedEvent('e1');
+  await seedEvent('basladi', { startsAt: hours(-1), endsAt: hours(1) });
+  await seedEvent('iptal', { status: 'cancelled' });
+  await seedEvent('taslak', { status: 'draft' });
+  const own = registrationDoc('ayse');
+  await assertFails(setDoc(own, registration({ attendance: 'present' })));
+  await assertFails(setDoc(own, registration({ clubId: 'fotograf' })));
+  await assertFails(setDoc(own, registration({ displayName: 'Başka ad' })));
+  await assertFails(setDoc(registrationDoc('ayse', 'yanlis'), registration()));
+  await assertFails(setDoc(registrationDoc('mehmet'), registration()));
+  for (const eventId of ['basladi', 'iptal', 'taslak', 'yok']) {
+    await assertFails(setDoc(registrationDoc('ayse', `${eventId}_ayse`),
+      registration({ eventId })));
+  }
+  await assertSucceeds(setDoc(own, registration()));
+  await assertFails(setDoc(own, registration()));
+  await assertFails(updateDoc(own, { attendance: 'present' }));
+  await assertFails(deleteDoc(registrationDoc('mehmet')));
+  await assertSucceeds(deleteDoc(own));
+  await assertSucceeds(setDoc(own, registration()));
+});
+
+test('only the assigned manager marks attendance while the event runs', async () => {
+  await seedClubs();
+  await createOwn();
+  await seedEvent('e1');
+  await assertSucceeds(setDoc(registrationDoc('ayse'), registration()));
+  const admin = registrationDoc('yoneticiA');
+  // Başlamadan yoklama alınamaz.
+  await assertFails(updateDoc(admin, { attendance: 'present' }));
+  await seedEvent('e1', { startsAt: hours(-1), endsAt: hours(1) });
+  await assertFails(updateDoc(registrationDoc('yoneticiB'), { attendance: 'present' }));
+  await assertFails(updateDoc(registrationDoc('ayse'), { attendance: 'present' }));
+  await assertFails(updateDoc(admin, { attendance: 'geç' }));
+  await assertFails(updateDoc(admin, { displayName: 'x', attendance: 'present' }));
+  await assertSucceeds(updateDoc(admin, { attendance: 'present' }));
+  await assertSucceeds(updateDoc(admin, { attendance: 'absent' }));
+  // Başladıktan sonra öğrenci kaydını silemez.
+  await assertFails(deleteDoc(registrationDoc('ayse')));
+  const byEvent = (uid) => query(collection(as(uid), 'registrations'),
+    where('clubId', '==', 'yazilim'), where('eventId', '==', 'e1'));
+  assert.equal((await assertSucceeds(getDocs(byEvent('yoneticiA')))).size, 1);
+  await assertFails(getDocs(byEvent('yoneticiB')));
+  await assertFails(getDocs(byEvent('mehmet')));
+  await seedEvent('e1', { status: 'completed', startsAt: hours(-3), endsAt: hours(-1) });
+  await assertFails(updateDoc(admin, { attendance: 'present' }));
 });

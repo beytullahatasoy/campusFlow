@@ -258,6 +258,53 @@ service cloud.firestore {
       allow delete: if isClubAdmin(resource.data.clubId);
     }
 
-    // Katılım ve rapor için istemci erişimi kapalıdır.
+    // ---- S5: etkinlik kayıtları ve yoklama ----
+
+    function eventData(eventId) {
+      return get(eventPath(eventId)).data;
+    }
+
+    // Kayıt ve kayıt iptali yalnız yayındaki, başlamamış etkinlikte yapılır.
+    function isBeforeStart(eventId) {
+      let event = eventData(eventId);
+      return event.status == 'published' && event.startsAt > request.time;
+    }
+
+    function isNewRegistration(registrationId) {
+      let data = request.resource.data;
+      let fields = ['eventId', 'clubId', 'userId', 'displayName',
+                    'attendance', 'createdAt'];
+      return data.keys().hasAll(fields) && data.keys().hasOnly(fields)
+        && isOwner(data.userId)
+        && registrationId == data.eventId + '_' + data.userId
+        && data.clubId == eventData(data.eventId).clubId
+        && isBeforeStart(data.eventId)
+        && data.displayName == get(
+          /databases/$(database)/documents/users/$(request.auth.uid)
+        ).data.displayName
+        && data.attendance == 'unmarked'
+        && data.createdAt == request.time;
+    }
+
+    // Yoklama: başlangıçtan etkinlik tamamlanana kadar, yalnız yönetici.
+    function isAttendanceMark() {
+      let event = eventData(resource.data.eventId);
+      return request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['attendance'])
+        && request.resource.data.attendance in ['present', 'absent']
+        && event.status == 'published'
+        && event.startsAt <= request.time;
+    }
+
+    match /registrations/{registrationId} {
+      allow get, list: if isOwner(resource.data.userId)
+        || isClubAdmin(resource.data.clubId);
+      allow create: if isVerified() && isNewRegistration(registrationId);
+      allow delete: if isOwner(resource.data.userId)
+        && isBeforeStart(resource.data.eventId);
+      allow update: if isClubAdmin(resource.data.clubId) && isAttendanceMark();
+    }
+
+    // Rapor için istemci erişimi kapalıdır.
   }
 }

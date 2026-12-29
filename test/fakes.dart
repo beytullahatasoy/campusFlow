@@ -6,6 +6,7 @@ import 'package:campus_flow/models/campus_event.dart';
 import 'package:campus_flow/models/club.dart';
 import 'package:campus_flow/models/event_task.dart';
 import 'package:campus_flow/models/membership.dart';
+import 'package:campus_flow/models/registration.dart';
 import 'package:campus_flow/models/user_profile.dart';
 import 'package:campus_flow/services/auth_service.dart';
 import 'package:campus_flow/services/club_service.dart';
@@ -13,6 +14,7 @@ import 'package:campus_flow/services/event_service.dart';
 import 'package:campus_flow/services/favorite_service.dart';
 import 'package:campus_flow/services/membership_service.dart';
 import 'package:campus_flow/services/profile_service.dart';
+import 'package:campus_flow/services/registration_service.dart';
 import 'package:campus_flow/services/task_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -219,6 +221,59 @@ class FakeTaskService implements TaskService {
   @override
   Future<void> delete(String taskId) async {
     items.removeWhere((task) => task.id == taskId);
+    _changes.add(null);
+  }
+}
+
+class FakeRegistrationService implements RegistrationService {
+  final _items = <String, Registration>{};
+  final _changes = StreamController<void>.broadcast();
+
+  List<Registration> get items => _items.values.toList();
+
+  Stream<List<Registration>> _watch(bool Function(Registration) test) async* {
+    yield items.where(test).toList();
+    yield* _changes.stream.map((_) => items.where(test).toList());
+  }
+
+  @override
+  Stream<List<Registration>> watchForUser(String uid) =>
+      _watch((item) => item.userId == uid);
+
+  @override
+  Stream<List<Registration>> watchForClub(String clubId) =>
+      _watch((item) => item.clubId == clubId);
+
+  @override
+  Stream<List<Registration>> watchForEvent(String clubId, String eventId) =>
+      _watch((item) => item.clubId == clubId && item.eventId == eventId);
+
+  @override
+  Future<void> register({
+    required String eventId,
+    required String clubId,
+    required String userId,
+    required String displayName,
+  }) async {
+    _items[Registration.documentId(eventId, userId)] = Registration(
+      eventId: eventId,
+      clubId: clubId,
+      userId: userId,
+      displayName: displayName,
+    );
+    _changes.add(null);
+  }
+
+  @override
+  Future<void> cancel(String eventId, String userId) async {
+    _items.remove(Registration.documentId(eventId, userId));
+    _changes.add(null);
+  }
+
+  @override
+  Future<void> setAttendance(Registration item, Attendance attendance) async {
+    _items[Registration.documentId(item.eventId, item.userId)] =
+        Registration.fromMap({...item.toMap(), 'attendance': attendance.name});
     _changes.add(null);
   }
 }

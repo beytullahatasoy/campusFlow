@@ -14,6 +14,7 @@ import '../../widgets/live_data.dart';
 import '../../widgets/student_page.dart';
 import 'event_form_screen.dart';
 import 'event_tasks_screen.dart';
+import 'participants_screen.dart';
 
 // Tek bir etkinliğin yönetimi: düzenle, yayımla, iptal et, tamamla, sil.
 class ManageEventScreen extends StatefulWidget {
@@ -214,6 +215,23 @@ class _ManageEventScreenState extends State<ManageEventScreen> {
           ],
         ),
         const SizedBox(height: 12),
+        if (!draft) ...[
+          AppCard(
+            child: ListTile(
+              leading: const Icon(Icons.how_to_reg_outlined),
+              title: const Text('Katılımcılar ve yoklama'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => _open(
+                ParticipantsScreen(
+                  event: event,
+                  service: widget.services.registrations,
+                  clock: widget.clock,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
         AppCard(
           child: ListTile(
             leading: const Icon(Icons.checklist_rounded),

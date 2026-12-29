@@ -24,6 +24,7 @@ Future<void> _pump(
         eventService: FakeEventService(),
         favoriteService: FakeFavoriteService(),
         taskService: FakeTaskService(),
+        registrationService: FakeRegistrationService(),
         useAuthEmulator: useAuthEmulator,
         clock: () => DateTime.utc(2027, 3, 11, 12),
       ),
@@ -273,6 +274,7 @@ void main() {
           eventService: FakeEventService(),
           favoriteService: FakeFavoriteService(),
           taskService: FakeTaskService(),
+          registrationService: FakeRegistrationService(),
         ),
       ),
     );
@@ -301,7 +303,7 @@ void main() {
 
     // Gerçek kullanıcıya örnek katılım veya üyelik gösterilmez.
     await _tap(tester, find.text('Katılımlarım'));
-    expect(find.text('Etkinlik kaydı henüz açılmadı.'), findsOneWidget);
+    expect(find.text('Henüz bir etkinliğe kayıt olmadın.'), findsOneWidget);
     await _tap(tester, find.byType(BackButton));
 
     await _tap(tester, find.text('Profili düzenle'));
