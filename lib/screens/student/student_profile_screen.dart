@@ -22,7 +22,11 @@ enum StudentCollection {
     'Etkinlik kaydı henüz açılmadı',
   ),
   favorites('Favorilerim', Icons.favorite_border, 'Beğendiğin etkinlikler'),
-  tasks('Görevlerim', Icons.checklist_rounded, 'Görev takibi henüz açılmadı');
+  tasks(
+    'Görevlerim',
+    Icons.checklist_rounded,
+    'Sana atanan hazırlık görevleri',
+  );
 
   const StudentCollection(this.label, this.icon, this.summary);
   final String label;

@@ -13,6 +13,7 @@ import '../../widgets/event_status_label.dart';
 import '../../widgets/live_data.dart';
 import '../../widgets/student_page.dart';
 import 'event_form_screen.dart';
+import 'event_tasks_screen.dart';
 
 // Tek bir etkinliğin yönetimi: düzenle, yayımla, iptal et, tamamla, sil.
 class ManageEventScreen extends StatefulWidget {
@@ -90,9 +91,23 @@ class _ManageEventScreenState extends State<ManageEventScreen> {
     );
     if (!confirmed || !mounted) return;
     final navigator = Navigator.of(context);
+    // Bağlı görevi olan taslak silinmez; sahipsiz görev kalmasın.
+    var hasTasks = false;
+    final checked = await _run(() async {
+      final tasks = await widget.services.tasks
+          .watchForEvent(event.clubId, event.id)
+          .first;
+      hasTasks = tasks.isNotEmpty;
+    });
+    if (!checked || !mounted) return;
+    if (hasTasks) return _message('Önce bu etkinliğin görevlerini sil.');
     final deleted = await _run(() => widget.services.events.delete(event.id));
     if (deleted) navigator.pop();
   }
+
+  void _open(Widget screen) =>
+      Navigator.of(context)
+          .push<void>(MaterialPageRoute(builder: (_) => screen));
 
   void _edit(CampusEvent event) => Navigator.of(context).push<void>(
     MaterialPageRoute(
@@ -197,6 +212,17 @@ class _ManageEventScreenState extends State<ManageEventScreen> {
                 ),
             ],
           ],
+        ),
+        const SizedBox(height: 12),
+        AppCard(
+          child: ListTile(
+            leading: const Icon(Icons.checklist_rounded),
+            title: const Text('Hazırlık görevleri'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => _open(
+              EventTasksScreen(event: event, services: widget.services),
+            ),
+          ),
         ),
       ],
     );

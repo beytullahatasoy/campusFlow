@@ -140,7 +140,6 @@ test('a hand made document without createdAt can be completed once', async () =>
 test('other collections stay closed, even for verified users', async () => {
   for (const path of [
     'registrations/e1_ayse',
-    'tasks/t1',
     'reports/e1',
   ]) {
     await assertFails(getDoc(doc(as('ayse'), path)));
@@ -367,4 +366,61 @@ test('favorites belong only to their owner', async () => {
   await assertFails(setDoc(doc(as('ayse'), 'users/ayse/favorites/e2'), data));
   await assertFails(setDoc(own, { ...data, not: 'x' }));
   await assertSucceeds(deleteDoc(own));
+});
+
+// ---- S4: görevler ----
+
+const seedMember = (uid, status = 'approved', clubId = 'yazilim') =>
+  env.withSecurityRulesDisabled((context) => setDoc(
+    doc(context.firestore(), 'memberships', `${clubId}_${uid}`),
+    membership({ clubId, userId: uid, status }),
+  ));
+
+const task = (changes = {}) => ({
+  eventId: 'e1', clubId: 'yazilim', title: 'Afiş hazırla', description: '',
+  assignedTo: 'ayse', dueAt: hours(12), status: 'todo', ...changes,
+});
+const taskDoc = (uid, id = 't1') => doc(as(uid), 'tasks', id);
+
+test('managers assign tasks only to approved members of their own events', async () => {
+  await seedClubs();
+  await seedEvent('e1');
+  await seedMember('ayse');
+  await seedMember('mehmet', 'pending');
+  await assertFails(setDoc(taskDoc('ayse'), task()));
+  await assertFails(setDoc(taskDoc('yoneticiB'), task()));
+  await assertFails(setDoc(taskDoc('yoneticiA'), task({ assignedTo: 'mehmet' })));
+  await assertFails(setDoc(taskDoc('yoneticiA'), task({ assignedTo: 'yabanci' })));
+  await assertFails(setDoc(taskDoc('yoneticiA'), task({ eventId: 'yok' })));
+  await assertFails(setDoc(taskDoc('yoneticiB'), task({ clubId: 'fotograf' })));
+  await assertFails(setDoc(taskDoc('yoneticiA'), task({ status: 'bitti' })));
+  await assertSucceeds(setDoc(taskDoc('yoneticiA'), task()));
+  await assertSucceeds(setDoc(taskDoc('yoneticiA', 't2'), task({ assignedTo: null })));
+  await assertFails(updateDoc(taskDoc('yoneticiA'), { assignedTo: 'mehmet' }));
+  await assertFails(updateDoc(taskDoc('yoneticiA'), { eventId: 'e2' }));
+  await assertSucceeds(updateDoc(taskDoc('yoneticiA'), { title: 'Yeni afiş' }));
+  await assertFails(deleteDoc(taskDoc('ayse')));
+  await assertSucceeds(deleteDoc(taskDoc('yoneticiA', 't2')));
+});
+
+test('an assignee changes only the status and loses access with membership', async () => {
+  await seedClubs();
+  await seedEvent('e1');
+  await seedMember('ayse');
+  await seedMember('mehmet');
+  await assertSucceeds(setDoc(taskDoc('yoneticiA'), task()));
+  const mine = (uid) => query(collection(as(uid), 'tasks'),
+    where('clubId', '==', 'yazilim'), where('assignedTo', '==', uid));
+  assert.equal((await assertSucceeds(getDocs(mine('ayse')))).size, 1);
+  await assertFails(getDoc(taskDoc('mehmet')));
+  await assertFails(updateDoc(taskDoc('mehmet'), { status: 'done' }));
+  await assertFails(updateDoc(taskDoc('ayse'), { title: 'Değişti' }));
+  await assertFails(updateDoc(taskDoc('ayse'), { status: 'bitti' }));
+  await assertSucceeds(updateDoc(taskDoc('ayse'), { status: 'done' }));
+  await seedMember('ayse', 'removed');
+  await assertFails(getDoc(taskDoc('ayse')));
+  await assertFails(getDocs(mine('ayse')));
+  await assertFails(updateDoc(taskDoc('ayse'), { status: 'todo' }));
+  // Üyelik bitse de yönetici görevi güncelleyebilir.
+  await assertSucceeds(updateDoc(taskDoc('yoneticiA'), { status: 'todo' }));
 });

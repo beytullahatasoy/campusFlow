@@ -30,3 +30,6 @@ String campusDateTime(DateTime instant) {
   return '${two(time.day)}.${two(time.month)}.${time.year} '
       '${campusClock(instant)}';
 }
+
+// "11.03.2027" biçiminde kampüs tarihi.
+String campusDate(DateTime instant) => campusDateTime(instant).split(' ').first;

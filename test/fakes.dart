@@ -4,6 +4,7 @@ import 'package:campus_flow/data/sample_clubs.dart';
 import 'package:campus_flow/data/sample_events.dart';
 import 'package:campus_flow/models/campus_event.dart';
 import 'package:campus_flow/models/club.dart';
+import 'package:campus_flow/models/event_task.dart';
 import 'package:campus_flow/models/membership.dart';
 import 'package:campus_flow/models/user_profile.dart';
 import 'package:campus_flow/services/auth_service.dart';
@@ -12,6 +13,7 @@ import 'package:campus_flow/services/event_service.dart';
 import 'package:campus_flow/services/favorite_service.dart';
 import 'package:campus_flow/services/membership_service.dart';
 import 'package:campus_flow/services/profile_service.dart';
+import 'package:campus_flow/services/task_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 class FakeClubService implements ClubService {
@@ -175,6 +177,52 @@ class FakeFavoriteService implements FavoriteService {
   }
 }
 
+class FakeTaskService implements TaskService {
+  final items = <EventTask>[];
+  final _changes = StreamController<void>.broadcast();
+  int _nextId = 0;
+
+  Stream<List<EventTask>> _watch(bool Function(EventTask) matches) async* {
+    yield items.where(matches).toList();
+    yield* _changes.stream.map((_) => items.where(matches).toList());
+  }
+
+  @override
+  Stream<List<EventTask>> watchForClub(String clubId) =>
+      _watch((task) => task.clubId == clubId);
+
+  @override
+  Stream<List<EventTask>> watchForEvent(String clubId, String eventId) =>
+      _watch((task) => task.clubId == clubId && task.eventId == eventId);
+
+  @override
+  Stream<List<EventTask>> watchAssigned(String clubId, String uid) =>
+      _watch((task) => task.clubId == clubId && task.assignedTo == uid);
+
+  @override
+  Future<void> save(EventTask task) async {
+    final id = task.id.isEmpty ? 'gorev-${_nextId++}' : task.id;
+    final saved = EventTask.fromMap(id, task.toMap());
+    final index = items.indexWhere((item) => item.id == id);
+    index < 0 ? items.add(saved) : items[index] = saved;
+    _changes.add(null);
+  }
+
+  @override
+  Future<void> changeStatus(String taskId, TaskStatus status) async {
+    final task = items.firstWhere((item) => item.id == taskId);
+    await save(
+      EventTask.fromMap(taskId, {...task.toMap(), 'status': status.name}),
+    );
+  }
+
+  @override
+  Future<void> delete(String taskId) async {
+    items.removeWhere((task) => task.id == taskId);
+    _changes.add(null);
+  }
+}
+
 // Gerçek Firebase yerine geçen, testlerin yönettiği servisler.
 class FakeAuthService implements AuthService {
   FakeAuthService([this._user]);
@@ -323,9 +371,7 @@ class FakeProfileService implements ProfileService {
     // Belge kimliği istenen UID'dir; gerçek servisteki gibi.
     final profile = saved;
     if (!silent) {
-      yield profile == null
-          ? null
-          : UserProfile.fromMap(uid, profile.toMap());
+      yield profile == null ? null : UserProfile.fromMap(uid, profile.toMap());
     }
     yield* _changes.stream;
   }

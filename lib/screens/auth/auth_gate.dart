@@ -13,6 +13,7 @@ import '../../services/event_service.dart';
 import '../../services/favorite_service.dart';
 import '../../services/membership_service.dart';
 import '../../services/profile_service.dart';
+import '../../services/task_service.dart';
 import '../../utils/error_messages.dart';
 import '../../widgets/confirm_sign_out.dart';
 import '../../widgets/status_screen.dart';
@@ -32,6 +33,7 @@ class AuthGate extends StatefulWidget {
     this.membershipService,
     this.eventService,
     this.favoriteService,
+    this.taskService,
     this.useAuthEmulator = false,
     this.clock = DateTime.now,
     super.key,
@@ -44,6 +46,7 @@ class AuthGate extends StatefulWidget {
   final MembershipService? membershipService;
   final EventService? eventService;
   final FavoriteService? favoriteService;
+  final TaskService? taskService;
   final bool useAuthEmulator;
   final DateTime Function() clock;
 
@@ -61,6 +64,7 @@ class _AuthGateState extends State<AuthGate> {
     memberships: widget.membershipService ?? MembershipService(),
     events: widget.eventService ?? EventService(),
     favorites: widget.favoriteService ?? FavoriteService(),
+    tasks: widget.taskService ?? TaskService(),
   );
 
   StreamSubscription<AuthUser?>? _subscription;

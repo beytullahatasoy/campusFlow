@@ -16,6 +16,7 @@ import 'event_calendar_screen.dart';
 import 'event_detail_screen.dart';
 import 'event_list_screen.dart';
 import 'my_clubs_screen.dart';
+import 'my_tasks_screen.dart';
 import 'student_home_screen.dart';
 import 'student_profile_screen.dart';
 
@@ -198,6 +199,17 @@ class _StudentShellState extends State<StudentShell> {
 
   void _openCollection(StudentCollection collection) {
     final services = widget.services;
+    if (collection == StudentCollection.tasks && services != null) {
+      _push(
+        'collection:${collection.name}',
+        (_) => ValueListenableBuilder<StudentData>(
+          valueListenable: _data,
+          builder: (context, data, _) =>
+              MyTasksScreen(data: data, services: services),
+        ),
+      );
+      return;
+    }
     if (collection == StudentCollection.clubs && services != null) {
       _push(
         'collection:${collection.name}',

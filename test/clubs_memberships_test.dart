@@ -38,6 +38,7 @@ Future<void> _start(
         membershipService: memberships,
         eventService: FakeEventService(),
         favoriteService: FakeFavoriteService(),
+        taskService: FakeTaskService(),
       ),
     ),
   );

@@ -204,6 +204,60 @@ service cloud.firestore {
         && request.resource.data.savedAt == request.time;
     }
 
-    // Görev, katılım ve rapor için istemci erişimi kapalıdır.
+    // ---- S4: hazırlık görevleri ----
+
+    function isApprovedMember(clubId, userId) {
+      let path = /databases/$(database)/documents/memberships/$(clubId + '_' + userId);
+      return exists(path) && get(path).data.status == 'approved';
+    }
+
+    function isValidTask() {
+      let data = request.resource.data;
+      let fields = ['eventId', 'clubId', 'title', 'description', 'assignedTo',
+                    'dueAt', 'status'];
+      return data.keys().hasAll(fields) && data.keys().hasOnly(fields)
+        && isText(data.title, 3, 120)
+        && data.description is string && data.description.size() <= 1000
+        && (data.assignedTo == null || data.assignedTo is string)
+        && data.dueAt is timestamp
+        && data.status in ['todo', 'inProgress', 'done'];
+    }
+
+    // Görev, aynı topluluğun arşivlenmemiş bir etkinliğine bağlanır.
+    function isOpenClubEvent(eventId, clubId) {
+      let event = get(eventPath(eventId)).data;
+      return event.clubId == clubId && event.status in ['draft', 'published'];
+    }
+
+    match /tasks/{taskId} {
+      // Atanan üye yalnız üyeliği hâlâ onaylıysa görebilir.
+      allow get, list: if isClubAdmin(resource.data.clubId)
+        || (isOwner(resource.data.assignedTo)
+          && isApprovedMember(resource.data.clubId, request.auth.uid));
+      allow create: if isClubAdmin(request.resource.data.clubId)
+        && isValidTask()
+        && isOpenClubEvent(request.resource.data.eventId,
+          request.resource.data.clubId)
+        && (request.resource.data.assignedTo == null
+          || isApprovedMember(request.resource.data.clubId,
+            request.resource.data.assignedTo));
+      // Yönetici her alanı; atanan üye yalnız durumu değiştirir.
+      allow update: if (isClubAdmin(resource.data.clubId)
+          && isValidTask()
+          && request.resource.data.clubId == resource.data.clubId
+          && request.resource.data.eventId == resource.data.eventId
+          && (request.resource.data.assignedTo == null
+            || request.resource.data.assignedTo == resource.data.assignedTo
+            || isApprovedMember(resource.data.clubId,
+              request.resource.data.assignedTo)))
+        || (isOwner(resource.data.assignedTo)
+          && isApprovedMember(resource.data.clubId, request.auth.uid)
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status'])
+          && request.resource.data.status in ['todo', 'inProgress', 'done']);
+      allow delete: if isClubAdmin(resource.data.clubId);
+    }
+
+    // Katılım ve rapor için istemci erişimi kapalıdır.
   }
 }
