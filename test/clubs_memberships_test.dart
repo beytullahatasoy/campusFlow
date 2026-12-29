@@ -41,6 +41,8 @@ Future<void> _start(
         taskService: FakeTaskService(),
         registrationService: FakeRegistrationService(),
         reportService: FakeReportService(),
+        requestService: FakeClubRequestService(),
+        followService: FakeFollowService(),
       ),
     ),
   );

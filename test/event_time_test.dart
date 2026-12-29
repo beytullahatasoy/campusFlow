@@ -85,6 +85,8 @@ void main() {
             tasks: FakeTaskService(),
             registrations: FakeRegistrationService(),
             reports: FakeReportService(),
+            requests: FakeClubRequestService(),
+            follows: FakeFollowService(),
           ),
         ),
       ),

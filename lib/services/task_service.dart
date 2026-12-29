@@ -35,13 +35,23 @@ class TaskService {
           return EventTask.fromMap(doc.id, {
             ...data,
             'dueAt': (data['dueAt'] as Timestamp).toDate(),
+            'assignedAt': (data['assignedAt'] as Timestamp?)?.toDate(),
           });
         }).toList()..sort((a, b) => a.dueAt.compareTo(b.dueAt)),
       );
 
   // id boşsa yeni belge oluşturulur, doluysa güncellenir.
   Future<void> save(EventTask task) {
-    final data = {...task.toMap(), 'dueAt': Timestamp.fromDate(task.dueAt)};
+    final assigned = task.assignedAt;
+    final data = {
+      ...task.toMap(),
+      'dueAt': Timestamp.fromDate(task.dueAt),
+      // Yeni atamada zaman sunucudan alınır.
+      if (task.assignedTo != null)
+        'assignedAt': assigned == null
+            ? FieldValue.serverTimestamp()
+            : Timestamp.fromDate(assigned),
+    };
     return task.id.isEmpty ? _tasks.add(data) : _tasks.doc(task.id).set(data);
   }
 

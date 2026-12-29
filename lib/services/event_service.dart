@@ -55,6 +55,8 @@ class EventService {
       'startsAt': date('startsAt'),
       'endsAt': date('endsAt'),
       'createdAt': date('createdAt') ?? DateTime.now(),
+      'publishedAt': date('publishedAt'),
+      'updatedAt': date('updatedAt'),
     });
   }
 
@@ -76,12 +78,19 @@ class EventService {
     final data = _toData(event)
       ..remove('clubId')
       ..remove('status')
-      ..remove('createdAt');
+      ..remove('createdAt')
+      ..remove('publishedAt')
+      ..['updatedAt'] = FieldValue.serverTimestamp();
     return _events.doc(event.id).update(data);
   }
 
   Future<void> changeStatus(String eventId, EventStatus status) =>
-      _events.doc(eventId).update({'status': status.name});
+      _events.doc(eventId).update({
+        'status': status.name,
+        'updatedAt': FieldValue.serverTimestamp(),
+        if (status == EventStatus.published)
+          'publishedAt': FieldValue.serverTimestamp(),
+      });
 
   // Yalnızca taslaklar silinebilir (kural da bunu denetler).
   Future<void> delete(String eventId) => _events.doc(eventId).delete();

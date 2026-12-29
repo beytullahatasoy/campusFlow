@@ -3,22 +3,27 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../data/student_data.dart';
+import '../../models/app_notification.dart';
 import '../../models/campus_event.dart';
 import '../../models/club.dart';
 import '../../models/favorites.dart';
 import '../../services/campus_services.dart';
+import '../../services/notification_center.dart';
+import '../admin/admin_panel_screen.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/brand_mark.dart';
 import '../manager/manage_event_screen.dart';
 import '../manager/manager_panel_screen.dart';
 import 'club_detail_screen.dart';
 import 'club_list_screen.dart';
+import 'club_request_screen.dart';
 import 'event_calendar_screen.dart';
 import 'event_detail_screen.dart';
 import 'event_list_screen.dart';
 import 'my_clubs_screen.dart';
 import 'my_registrations_screen.dart';
 import 'my_tasks_screen.dart';
+import 'notifications_screen.dart';
 import 'student_home_screen.dart';
 import 'student_profile_screen.dart';
 
@@ -54,6 +59,8 @@ class StudentShell extends StatefulWidget {
     this.eventsLoading = false,
     this.eventsError,
     this.onRetryEvents,
+    this.openClubRequest = false,
+    this.onClubRequestOpened,
     super.key,
   });
 
@@ -73,6 +80,9 @@ class StudentShell extends StatefulWidget {
   final bool eventsLoading;
   final Object? eventsError;
   final VoidCallback? onRetryEvents;
+  // Kayıtta "başkanıyım" denildiyse başvuru formu bir kez açılır.
+  final bool openClubRequest;
+  final VoidCallback? onClubRequestOpened;
 
   @override
   State<StudentShell> createState() => _StudentShellState();
@@ -97,6 +107,9 @@ class _StudentShellState extends State<StudentShell> {
   // onu dinleyen ekranlar kendini yeniden çizer.
   late final _now = ValueNotifier<DateTime>(widget.clock());
   late final Timer _timer;
+  NotificationCenter? _notifications;
+  StreamSubscription<bool>? _adminSubscription;
+  bool _isAdmin = false;
   late final AppLifecycleListener _lifecycle;
 
   @override
@@ -105,6 +118,66 @@ class _StudentShellState extends State<StudentShell> {
     _timer = Timer.periodic(const Duration(seconds: 30), (_) => _refreshTime());
     // Uygulama arka plandan dönünce saati hemen güncelle.
     _lifecycle = AppLifecycleListener(onResume: _refreshTime);
+
+    final services = widget.services;
+    if (services == null) return;
+    _notifications = NotificationCenter(services: services, data: widget.data);
+    // Menüyü göstermek için; asıl yetki güvenlik kurallarında denetlenir.
+    _adminSubscription = services.requests
+        .watchIsAdmin(widget.data.profile.uid)
+        .listen(
+          (isAdmin) => setState(() => _isAdmin = isAdmin),
+          onError: (Object error) => debugPrint('Yetki okunamadı: $error'),
+        );
+    if (widget.openClubRequest) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        widget.onClubRequestOpened?.call();
+        _openClubRequest();
+      });
+    }
+  }
+
+  void _openClubRequest() {
+    final services = widget.services;
+    if (services == null) return;
+    _push(
+      'request',
+      (_) => ValueListenableBuilder<StudentData>(
+        valueListenable: _data,
+        builder: (context, data, _) => ClubRequestScreen(
+          profile: data.profile,
+          clubs: data.clubs,
+          service: services.requests,
+        ),
+      ),
+    );
+  }
+
+  void _openNotifications() {
+    final center = _notifications;
+    if (center == null) return;
+    _push(
+      'notifications',
+      (_) => NotificationsScreen(
+        center: center,
+        now: _now,
+        onOpen: (item) {
+          final event = item.event;
+          if (event != null) return _openEvent(event);
+          switch (item.kind) {
+            case NotificationKind.task:
+              _openCollection(StudentCollection.tasks);
+            case NotificationKind.request:
+              _openClubRequest();
+            case NotificationKind.membership:
+              _openCollection(StudentCollection.clubs);
+            case NotificationKind.event:
+              break;
+          }
+        },
+      ),
+    );
   }
 
   void _refreshTime() => _now.value = widget.clock();
@@ -114,12 +187,16 @@ class _StudentShellState extends State<StudentShell> {
     super.didUpdateWidget(oldWidget);
     // Çizim sırasında başka sayfayı yeniden çizdirmemek için çerçeve sonrası.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _data.value = widget.data;
+      if (!mounted) return;
+      _data.value = widget.data;
+      _notifications?.update(widget.data);
     });
   }
 
   @override
   void dispose() {
+    _adminSubscription?.cancel();
+    _notifications?.dispose();
     _data.dispose();
     _timer.cancel();
     _lifecycle.dispose();
@@ -195,6 +272,7 @@ class _StudentShellState extends State<StudentShell> {
           clubService: widget.services?.clubs,
           membershipService: widget.services?.memberships,
           profile: _data.value.profile,
+          followService: widget.services?.follows,
           onManage: _manageClub,
         ),
       ),
@@ -325,6 +403,13 @@ class _StudentShellState extends State<StudentShell> {
           StudentProfileScreen(
             data: data,
             onManageClub: widget.services == null ? null : _manageClub,
+            onClubRequest: widget.services == null ? null : _openClubRequest,
+            onAdmin: _isAdmin
+                ? () => _push(
+                    'admin',
+                    (_) => AdminPanelScreen(service: widget.services!.requests),
+                  )
+                : null,
             photoUrl: widget.photoUrl,
             onCollection: _openCollection,
             onEditProfile: widget.onEditProfile,
@@ -346,6 +431,25 @@ class _StudentShellState extends State<StudentShell> {
           backgroundColor: AppTheme.white,
           titleSpacing: 16,
           title: const _BrandHeader(),
+          actions: [
+            if (_notifications case final center?)
+              ListenableBuilder(
+                listenable: Listenable.merge([center, _now]),
+                builder: (context, _) {
+                  final unread = center.unreadCount(_now.value);
+                  return IconButton(
+                    tooltip: 'Bildirimler',
+                    onPressed: _openNotifications,
+                    icon: Badge(
+                      isLabelVisible: unread > 0,
+                      label: Text('$unread'),
+                      child: const Icon(Icons.notifications_none),
+                    ),
+                  );
+                },
+              ),
+            const SizedBox(width: 8),
+          ],
           bottom: const PreferredSize(
             preferredSize: Size.fromHeight(1),
             child: Divider(color: AppTheme.border, height: 1),

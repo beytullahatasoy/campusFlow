@@ -106,4 +106,4 @@ Güvenlik kuralı testleri:
 cd firestore_tests && npm test
 ```
 
-[Proje planı](docs/CampusFlow_Proje_Plani.md) · [S1](docs/S1_Kod_Anlatimi.md) · [S2](docs/S2_Kod_Anlatimi.md) · [S3](docs/S3_Kod_Anlatimi.md) · [S4](docs/S4_Kod_Anlatimi.md) · [S5](docs/S5_Kod_Anlatimi.md) · [S6](docs/S6_Kod_Anlatimi.md)
+[Proje planı](docs/CampusFlow_Proje_Plani.md) · [S1](docs/S1_Kod_Anlatimi.md) · [S2](docs/S2_Kod_Anlatimi.md) · [S3](docs/S3_Kod_Anlatimi.md) · [S4](docs/S4_Kod_Anlatimi.md) · [S5](docs/S5_Kod_Anlatimi.md) · [S6](docs/S6_Kod_Anlatimi.md) · [Başvuru, takip, bildirim](docs/Basvuru_Takip_Bildirim_Anlatimi.md)

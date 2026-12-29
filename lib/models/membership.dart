@@ -16,6 +16,7 @@ class Membership {
     required this.displayName,
     required this.status,
     required this.createdAt,
+    this.updatedAt,
   });
 
   factory Membership.fromMap(Map<String, Object?> map) => Membership(
@@ -24,6 +25,7 @@ class Membership {
     displayName: map['displayName'] as String,
     status: MembershipStatus.values.byName(map['status'] as String),
     createdAt: (map['createdAt'] as DateTime?)?.toUtc(),
+    updatedAt: (map['updatedAt'] as DateTime?)?.toUtc(),
   );
 
   final String clubId;
@@ -31,6 +33,8 @@ class Membership {
   final String displayName;
   final MembershipStatus status;
   final DateTime? createdAt;
+  // Son durum değişikliği; servis sunucu saatiyle yazar.
+  final DateTime? updatedAt;
 
   Map<String, Object?> toMap() => {
     'clubId': clubId,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../models/club.dart';
 import '../../models/user_profile.dart';
 import '../../utils/error_messages.dart';
 import '../../utils/validators.dart';
@@ -7,12 +8,18 @@ import '../../widgets/app_button.dart';
 import '../../widgets/app_text_field.dart';
 import '../../widgets/auth_page.dart';
 
+// Kayıtta isteğe bağlı seçimler. İkisi de yetki vermez: üyeliği topluluk
+// başkanı, başkanlığı sistem yöneticisi onaylar.
+typedef SignupChoices = ({Set<String> clubIds, bool president});
+
 // Hem ilk girişte profil tamamlama hem de profil düzenleme için kullanılır.
 class ProfileFormScreen extends StatefulWidget {
   const ProfileFormScreen({
     required this.profile,
     required this.onSave,
     this.onSignOut,
+    this.clubs,
+    this.onChoices,
     super.key,
   });
 
@@ -21,6 +28,10 @@ class ProfileFormScreen extends StatefulWidget {
 
   // Yalnızca profil tamamlama ekranında verilir.
   final VoidCallback? onSignOut;
+
+  // Yalnız tamamlama ekranında: seçilebilecek topluluklar ve seçim bildirimi.
+  final Stream<List<Club>>? clubs;
+  final ValueChanged<SignupChoices>? onChoices;
 
   @override
   State<ProfileFormScreen> createState() => _ProfileFormScreenState();
@@ -40,6 +51,9 @@ class _ProfileFormScreenState extends State<ProfileFormScreen> {
       : null;
   bool _busy = false;
   String? _error;
+  bool _member = false;
+  bool _president = false;
+  final _clubIds = <String>{};
 
   bool get _isCompletion => widget.onSignOut != null;
 
@@ -57,6 +71,10 @@ class _ProfileFormScreenState extends State<ProfileFormScreen> {
       _busy = true;
       _error = null;
     });
+    widget.onChoices?.call((
+      clubIds: _member ? {..._clubIds} : <String>{},
+      president: _president,
+    ));
     try {
       await widget.onSave(
         UserProfile(
@@ -83,6 +101,51 @@ class _ProfileFormScreenState extends State<ProfileFormScreen> {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  List<Widget> _choices() => [
+    const SizedBox(height: 8),
+    CheckboxListTile(
+      contentPadding: EdgeInsets.zero,
+      controlAffinity: ListTileControlAffinity.leading,
+      title: const Text('Topluluk üyesiyim'),
+      subtitle: const Text('Başkan onaylayınca üye olursun.'),
+      value: _member,
+      onChanged: _busy ? null : (value) => setState(() => _member = value!),
+    ),
+    // StreamBuilder hep ağaçta kalır; böylece akış ikinci kez dinlenmez.
+    StreamBuilder<List<Club>>(
+      stream: widget.clubs,
+      builder: (context, snapshot) {
+        if (!_member) return const SizedBox.shrink();
+        final clubs = snapshot.data ?? const <Club>[];
+        if (clubs.isEmpty) {
+          return const Text('Topluluklar henüz yüklenemedi.');
+        }
+        return Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (final club in clubs)
+              FilterChip(
+                label: Text(club.name),
+                selected: _clubIds.contains(club.id),
+                onSelected: (on) => setState(
+                  () => on ? _clubIds.add(club.id) : _clubIds.remove(club.id),
+                ),
+              ),
+          ],
+        );
+      },
+    ),
+    CheckboxListTile(
+      contentPadding: EdgeInsets.zero,
+      controlAffinity: ListTileControlAffinity.leading,
+      title: const Text('Topluluk başkanıyım'),
+      subtitle: const Text('Kayıttan sonra başvuru formu açılır.'),
+      value: _president,
+      onChanged: _busy ? null : (value) => setState(() => _president = value!),
+    ),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -139,6 +202,7 @@ class _ProfileFormScreenState extends State<ProfileFormScreen> {
                 helperText: 'Virgülle ayır: Mobil geliştirme, Voleybol',
                 validator: validateInterests,
               ),
+              if (widget.onChoices != null) ..._choices(),
               const SizedBox(height: 20),
               AppButton(label: 'Kaydet', loading: _busy, onPressed: _save),
               FormMessage(_error),

@@ -26,6 +26,7 @@ class MembershipService {
           return Membership.fromMap({
             ...data,
             'createdAt': (data['createdAt'] as Timestamp?)?.toDate(),
+            'updatedAt': (data['updatedAt'] as Timestamp?)?.toDate(),
           });
         }).toList(),
       );
@@ -51,5 +52,8 @@ class MembershipService {
   Future<void> changeStatus(Membership membership, MembershipStatus status) =>
       _memberships
           .doc(Membership.documentId(membership.clubId, membership.userId))
-          .update({'status': status.name});
+          .update({
+            'status': status.name,
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
 }

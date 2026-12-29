@@ -18,6 +18,7 @@ class EventTask {
     required this.dueAt,
     this.assignedTo,
     this.status = TaskStatus.todo,
+    this.assignedAt,
   });
 
   factory EventTask.fromMap(String id, Map<String, Object?> map) => EventTask(
@@ -29,6 +30,7 @@ class EventTask {
     dueAt: (map['dueAt'] as DateTime).toUtc(),
     assignedTo: map['assignedTo'] as String?,
     status: TaskStatus.values.byName(map['status'] as String),
+    assignedAt: (map['assignedAt'] as DateTime?)?.toUtc(),
   );
 
   final String id;
@@ -39,6 +41,7 @@ class EventTask {
   final DateTime dueAt;
   final String? assignedTo;
   final TaskStatus status;
+  final DateTime? assignedAt;
 
   Map<String, Object?> toMap() => {
     'eventId': eventId,
@@ -48,6 +51,7 @@ class EventTask {
     'dueAt': dueAt.toUtc(),
     'assignedTo': assignedTo,
     'status': status.name,
+    if (assignedAt != null) 'assignedAt': assignedAt!.toUtc(),
   };
 }
 

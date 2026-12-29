@@ -8,10 +8,12 @@ import '../../models/club.dart';
 import '../../models/registration.dart';
 import '../../models/user_profile.dart';
 import '../../services/auth_service.dart';
+import '../../services/club_request_service.dart';
 import '../../services/campus_services.dart';
 import '../../services/club_service.dart';
 import '../../services/event_service.dart';
 import '../../services/favorite_service.dart';
+import '../../services/follow_service.dart';
 import '../../services/membership_service.dart';
 import '../../services/profile_service.dart';
 import '../../services/registration_service.dart';
@@ -39,6 +41,8 @@ class AuthGate extends StatefulWidget {
     this.taskService,
     this.registrationService,
     this.reportService,
+    this.requestService,
+    this.followService,
     this.useAuthEmulator = false,
     this.clock = DateTime.now,
     super.key,
@@ -54,6 +58,8 @@ class AuthGate extends StatefulWidget {
   final TaskService? taskService;
   final RegistrationService? registrationService;
   final ReportService? reportService;
+  final ClubRequestService? requestService;
+  final FollowService? followService;
   final bool useAuthEmulator;
   final DateTime Function() clock;
 
@@ -74,6 +80,8 @@ class _AuthGateState extends State<AuthGate> {
     tasks: widget.taskService ?? TaskService(),
     registrations: widget.registrationService ?? RegistrationService(),
     reports: widget.reportService ?? ReportService(),
+    requests: widget.requestService ?? ClubRequestService(),
+    follows: widget.followService ?? FollowService(),
   );
 
   StreamSubscription<AuthUser?>? _subscription;
@@ -82,6 +90,9 @@ class _AuthGateState extends State<AuthGate> {
   Stream<List<CampusEvent>>? _eventStream;
   Stream<List<Registration>>? _registrationStream;
   String? _uid;
+  SignupChoices? _choices;
+  bool _openRequest = false;
+  Stream<List<Club>>? _signupClubs;
   bool _ready = false;
 
   @override
@@ -111,6 +122,9 @@ class _AuthGateState extends State<AuthGate> {
         _clubStream = null;
         _eventStream = null;
         _registrationStream = null;
+        _signupClubs = null;
+        _choices = null;
+        _openRequest = false;
       }
     });
   }
@@ -142,6 +156,38 @@ class _AuthGateState extends State<AuthGate> {
     setState(() {
       _profileStream = _openProfile(uid);
     });
+  }
+
+  // Profil kaydedildikten sonra seçilen topluluklara üyelik başvurusu gider.
+  // Kural, başvurudaki adı profilden doğruladığı için sıra önemlidir.
+  Future<void> _completeProfile(UserProfile profile) async {
+    final choices = _choices;
+    final messenger = ScaffoldMessenger.of(context);
+    _openRequest = choices?.president ?? false;
+    await _profiles.save(profile);
+    var failed = false;
+    for (final clubId in choices?.clubIds ?? const <String>{}) {
+      try {
+        await _services.memberships.apply(
+          clubId: clubId,
+          userId: profile.uid,
+          displayName: profile.displayName,
+        );
+      } catch (error) {
+        debugPrint('Üyelik başvurusu gönderilemedi: $error');
+        failed = true;
+      }
+    }
+    if (failed) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Bazı üyelik başvuruları gönderilemedi. Topluluk sayfasından '
+            'tekrar başvurabilirsin.',
+          ),
+        ),
+      );
+    }
   }
 
   @override
@@ -190,7 +236,9 @@ class _AuthGateState extends State<AuthGate> {
           return ProfileFormScreen(
             key: ValueKey('complete-${user.uid}'),
             profile: _formProfile(user, saved),
-            onSave: _profiles.save,
+            onSave: _completeProfile,
+            clubs: _signupClubs ??= _services.clubs.watchAll(),
+            onChoices: (choices) => _choices = choices,
             onSignOut: _signOut,
           );
         }
@@ -218,6 +266,8 @@ class _AuthGateState extends State<AuthGate> {
                   ),
                 ),
                 services: _services,
+                openClubRequest: _openRequest,
+                onClubRequestOpened: () => _openRequest = false,
                 clubsLoading: clubs.connectionState == ConnectionState.waiting,
                 clubsError: clubs.error,
                 onRetryClubs: () =>

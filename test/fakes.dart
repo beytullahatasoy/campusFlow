@@ -4,15 +4,18 @@ import 'package:campus_flow/data/sample_clubs.dart';
 import 'package:campus_flow/data/sample_events.dart';
 import 'package:campus_flow/models/campus_event.dart';
 import 'package:campus_flow/models/club.dart';
+import 'package:campus_flow/models/club_request.dart';
 import 'package:campus_flow/models/event_report.dart';
 import 'package:campus_flow/models/event_task.dart';
 import 'package:campus_flow/models/membership.dart';
 import 'package:campus_flow/models/registration.dart';
 import 'package:campus_flow/models/user_profile.dart';
 import 'package:campus_flow/services/auth_service.dart';
+import 'package:campus_flow/services/club_request_service.dart';
 import 'package:campus_flow/services/club_service.dart';
 import 'package:campus_flow/services/event_service.dart';
 import 'package:campus_flow/services/favorite_service.dart';
+import 'package:campus_flow/services/follow_service.dart';
 import 'package:campus_flow/services/membership_service.dart';
 import 'package:campus_flow/services/profile_service.dart';
 import 'package:campus_flow/services/registration_service.dart';
@@ -101,6 +104,7 @@ class FakeMembershipService implements MembershipService {
       displayName: membership.displayName,
       status: status,
       createdAt: membership.createdAt,
+      updatedAt: DateTime.utc(2027),
     );
     _changes.add(null);
   }
@@ -297,6 +301,89 @@ class FakeReportService implements ReportService {
   @override
   Future<void> save(EventReport report) async {
     items[report.eventId] = report;
+    _changes.add(null);
+  }
+}
+
+class FakeClubRequestService implements ClubRequestService {
+  final items = <String, ClubRequest>{};
+  bool isAdmin = false;
+  final _changes = StreamController<void>.broadcast();
+
+  Stream<T> _watch<T>(T Function() read) async* {
+    yield read();
+    yield* _changes.stream.map((_) => read());
+  }
+
+  @override
+  Stream<bool> watchIsAdmin(String uid) => _watch(() => isAdmin);
+
+  @override
+  Stream<ClubRequest?> watchMine(String uid) => _watch(() => items[uid]);
+
+  @override
+  Stream<List<ClubRequest>> watchAll() => _watch(() => items.values.toList());
+
+  @override
+  Future<void> submit(ClubRequest request) async {
+    items[request.userId] = request;
+    _changes.add(null);
+  }
+
+  void _decide(ClubRequest request, RequestStatus status, String reason) {
+    items[request.userId] = ClubRequest.fromMap({
+      ...request.toMap(),
+      'status': status.name,
+      'rejectReason': reason,
+    });
+    _changes.add(null);
+  }
+
+  @override
+  Future<void> approve(ClubRequest request) async =>
+      _decide(request, RequestStatus.approved, '');
+
+  @override
+  Future<void> reject(ClubRequest request, String reason) async =>
+      _decide(request, RequestStatus.rejected, reason);
+
+  @override
+  Future<void> revoke(ClubRequest request, String reason) async =>
+      _decide(request, RequestStatus.rejected, reason);
+}
+
+class FakeFollowService implements FollowService {
+  final followed = <String>{};
+  DateTime? seenAt;
+  final _changes = StreamController<void>.broadcast();
+
+  @override
+  Stream<Set<String>> watch(String uid) async* {
+    yield {...followed};
+    yield* _changes.stream.map((_) => {...followed});
+  }
+
+  @override
+  Future<void> follow(String uid, String clubId) async {
+    followed.add(clubId);
+    _changes.add(null);
+  }
+
+  @override
+  Future<void> unfollow(String uid, String clubId) async {
+    followed.remove(clubId);
+    _changes.add(null);
+  }
+
+  @override
+  Stream<DateTime?> watchSeenAt(String uid) async* {
+    yield seenAt;
+    yield* _changes.stream.map((_) => seenAt);
+  }
+
+  @override
+  Future<void> markSeen(String uid) async {
+    seenAt = DateTime.utc(2100);
     _changes.add(null);
   }
 }

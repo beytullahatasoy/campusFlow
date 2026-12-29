@@ -1,6 +1,8 @@
+import 'club_request_service.dart';
 import 'club_service.dart';
 import 'event_service.dart';
 import 'favorite_service.dart';
+import 'follow_service.dart';
 import 'membership_service.dart';
 import 'registration_service.dart';
 import 'report_service.dart';
@@ -16,6 +18,8 @@ class CampusServices {
     required this.tasks,
     required this.registrations,
     required this.reports,
+    required this.requests,
+    required this.follows,
   });
 
   final ClubService clubs;
@@ -25,4 +29,6 @@ class CampusServices {
   final TaskService tasks;
   final RegistrationService registrations;
   final ReportService reports;
+  final ClubRequestService requests;
+  final FollowService follows;
 }

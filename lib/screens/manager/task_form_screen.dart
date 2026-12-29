@@ -93,6 +93,10 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
           dueAt: dueAt,
           assignedTo: _assignedTo,
           status: widget.task?.status ?? TaskStatus.todo,
+          // Kişi değişmediyse atama zamanı korunur.
+          assignedAt: _assignedTo == widget.task?.assignedTo
+              ? widget.task?.assignedAt
+              : null,
         ),
       );
       if (mounted) Navigator.of(context).pop();

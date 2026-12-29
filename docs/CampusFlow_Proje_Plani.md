@@ -12,7 +12,7 @@ CampusFlow, DPÜ öğrencilerinin kampüs topluluklarını ve etkinlikleri keşf
 ### Kesinleşen kararlar
 
 - İlk sürüm yalnızca DPÜ odaklıdır. Gerçek üniversite bilgi sistemi, EBYS veya SKS sistemleriyle entegrasyon yapılmaz.
-- Öğrenci ve topluluk yöneticisi olmak üzere iki kullanım görünümü vardır. Topluluklar ve yönetici UID atamaları, yetkili ekip tarafından Firebase Console üzerinden önceden tanımlanır. Kullanıcı kendisine yönetici yetkisi veremez.
+- Öğrenci ve topluluk yöneticisi olmak üzere iki kullanım görünümü vardır. Topluluk başkanlığı başvurusunu uygulamadaki sistem yöneticisi onaylar; ilk sistem yöneticisi Firebase Console üzerinden `admins/{uid}` belgesiyle tanımlanır. Kullanıcı kendisine yönetici yetkisi veremez. Üye olmayan öğrenciler etkinliklere katılabilir ve toplulukları takip edebilir. Bildirimler yalnız uygulama içindedir.
 - Yoklama yönetici tarafından manuel olarak alınır. QR kod ve akademik takvim API entegrasyonu isteğe bağlıdır. Temel sürüm tamamlanınca ayrıca değerlendirilir.
 - Flutter/Dart, Firebase Authentication, Cloud Firestore ve Security Rules kullanılır. Derste işlenen setState, callback, Navigator, Future, async/await ve StreamBuilder tercih edilir.
 - Kapsam işlevsel olarak zengin tutulur; açıklanması gereksiz yere zor mimariler, ayrı backend, mesajlaşma ve bildirim altyapısı ilk sürüm kapsamında değildir.
@@ -118,6 +118,12 @@ Dart'ta `UserProfile`, `Club`, `Membership` ve `CampusEvent` modelleri mevcut. S
 | registrations/{eventId_uid} | eventId, clubId, userId, displayName, attendance, createdAt |
 | users/{uid}/favorites/{eventId} | eventId, savedAt |
 | reports/{eventId} | eventId, clubId, purpose, activities, outcomes, evaluation, updatedAt |
+| admins/{uid} | yalnız Console'dan eklenir |
+| clubRequests/{uid} | başvuru bilgileri, danışman, status, rejectReason, createdAt, decidedAt |
+| users/{uid}/follows/{clubId} | clubId, followedAt |
+| users/{uid}/meta/notifications | seenAt |
+
+Bildirim zamanları için events `publishedAt`/`updatedAt`, memberships `updatedAt`, tasks `assignedAt` alanlarını da taşır.
 
 Tekil üyelik ve etkinlik kayıtları deterministik belge kimlikleriyle tutulur. clubId/eventId ve kullanıcı UID'si oluşturulduktan sonra değiştirilemez; referanslar üst kayıtlarla eşleşmelidir. İlişkili kayıtlardaki displayName, yalnız ilgili yöneticinin işini görecek isim bilgisidir; özel profil bilgisi ve e-posta paylaşılmaz. İsim anlık görüntüsünün güncellenmesi ayrı bir geliştirme konusu olabilir. Kayıt iptali başlangıç öncesinde kendi kaydını siler. Manuel yoklama değeri kayıt oluşturulurken unmarked, yönetici tarafından present/absent olur.
 

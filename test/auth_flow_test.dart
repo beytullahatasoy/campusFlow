@@ -26,6 +26,8 @@ Future<void> _pump(
         taskService: FakeTaskService(),
         registrationService: FakeRegistrationService(),
         reportService: FakeReportService(),
+        requestService: FakeClubRequestService(),
+        followService: FakeFollowService(),
         useAuthEmulator: useAuthEmulator,
         clock: () => DateTime.utc(2027, 3, 11, 12),
       ),
@@ -277,6 +279,8 @@ void main() {
           taskService: FakeTaskService(),
           registrationService: FakeRegistrationService(),
           reportService: FakeReportService(),
+          requestService: FakeClubRequestService(),
+          followService: FakeFollowService(),
         ),
       ),
     );
