@@ -3,7 +3,7 @@
 **Sürüm:** 1.1
 
 **Ders:** İleri Mobil Programlama — Kütahya Dumlupınar Üniversitesi  
-**Durum:** S0–S2 mevcut uygulama ve S3–S6 geliştirme planı
+**Durum:** S0–S6 uygulandı; S7–S8 bekliyor
 
 ## 1. Amaç ve kapsam
 

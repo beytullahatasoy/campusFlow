@@ -29,6 +29,10 @@ class EventService {
   Stream<List<CampusEvent>> watchForClub(String clubId) =>
       _watch(_events.where('clubId', isEqualTo: clubId));
 
+  // Takvimdeki "Topluluğum" filtresi: yönetilen toplulukların bütün planları.
+  Stream<List<CampusEvent>> watchForClubs(List<String> clubIds) =>
+      _watch(_events.where('clubId', whereIn: clubIds));
+
   Stream<CampusEvent?> watchEvent(String eventId) =>
       _events.doc(eventId).snapshots().map((snapshot) {
         final data = snapshot.data();

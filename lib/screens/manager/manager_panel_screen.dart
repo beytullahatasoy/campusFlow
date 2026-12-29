@@ -6,6 +6,7 @@ import '../../widgets/app_card.dart';
 import '../../widgets/student_page.dart';
 import 'club_events_screen.dart';
 import 'club_members_screen.dart';
+import 'club_stats_view.dart';
 
 // Yetkili topluluğun yönetim girişi. Menüyü görmek yetki vermez; her işlem
 // Security Rules tarafından ayrıca denetlenir.
@@ -62,6 +63,10 @@ class ManagerPanelScreen extends StatelessWidget {
               ],
             ),
           ),
+          const SizedBox(height: 20),
+          const SectionHeading('Özet'),
+          const SizedBox(height: 10),
+          ClubStatsView(clubId: club.id, services: services),
         ],
       ),
     ),

@@ -137,13 +137,9 @@ test('a hand made document without createdAt can be completed once', async () =>
   await assertSucceeds(createOwn());
 });
 
-test('other collections stay closed, even for verified users', async () => {
-  for (const path of [
-    'reports/e1',
-  ]) {
-    await assertFails(getDoc(doc(as('ayse'), path)));
-    await assertFails(setDoc(doc(as('ayse'), path), { a: 1 }));
-  }
+test('unknown collections stay closed, even for verified users', async () => {
+  await assertFails(getDoc(doc(as('ayse'), 'payments/p1')));
+  await assertFails(setDoc(doc(as('ayse'), 'payments/p1'), { a: 1 }));
 });
 
 async function seedClubs() {
@@ -481,4 +477,46 @@ test('only the assigned manager marks attendance while the event runs', async ()
   await assertFails(getDocs(byEvent('mehmet')));
   await seedEvent('e1', { status: 'completed', startsAt: hours(-3), endsAt: hours(-1) });
   await assertFails(updateDoc(admin, { attendance: 'present' }));
+});
+
+// ---- S6: rapor ve takvim planları ----
+
+const report = (changes = {}) => ({
+  eventId: 'e1', clubId: 'yazilim', purpose: 'Amaç', activities: 'Çalışma',
+  outcomes: 'Çıktı', evaluation: 'İyi', updatedAt: serverTimestamp(), ...changes,
+});
+const reportDoc = (uid, id = 'e1') => doc(as(uid), 'reports', id);
+
+test('only the assigned manager reports a completed event', async () => {
+  await seedClubs();
+  await seedEvent('e1');
+  await assertFails(setDoc(reportDoc('yoneticiA'), report()));
+  await seedEvent('e1', { status: 'completed', startsAt: hours(-3), endsAt: hours(-1) });
+  // Rapor yokken yönetici boş belgeyi okuyabilir.
+  await assertSucceeds(getDoc(reportDoc('yoneticiA')));
+  await assertFails(getDoc(reportDoc('ayse')));
+  await assertFails(setDoc(reportDoc('ayse'), report()));
+  await assertFails(setDoc(reportDoc('yoneticiB'), report()));
+  await assertFails(setDoc(reportDoc('yoneticiB'), report({ clubId: 'fotograf' })));
+  await assertFails(setDoc(reportDoc('yoneticiA'), report({ purpose: ' ' })));
+  await assertFails(setDoc(reportDoc('yoneticiA'), report({ eventId: 'e2' })));
+  await assertSucceeds(setDoc(reportDoc('yoneticiA'), report()));
+  await assertSucceeds(setDoc(reportDoc('yoneticiA'), report({ outcomes: 'Yeni' })));
+  await assertFails(deleteDoc(reportDoc('yoneticiA')));
+});
+
+test('calendar plans and dashboard queries are limited to managed clubs', async () => {
+  await seedClubs();
+  await seedEvent('e1', { status: 'draft' });
+  const plans = (uid, ids) => query(collection(as(uid), 'events'),
+    where('clubId', 'in', ids));
+  assert.equal((await assertSucceeds(getDocs(plans('yoneticiA', ['yazilim'])))).size, 1);
+  await assertFails(getDocs(plans('yoneticiB', ['yazilim'])));
+  await assertFails(getDocs(plans('yoneticiA', ['yazilim', 'fotograf'])));
+  for (const name of ['tasks', 'registrations', 'memberships']) {
+    const byClub = (uid) => query(collection(as(uid), name),
+      where('clubId', '==', 'yazilim'));
+    await assertSucceeds(getDocs(byClub('yoneticiA')));
+    await assertFails(getDocs(byClub('yoneticiB')));
+  }
 });

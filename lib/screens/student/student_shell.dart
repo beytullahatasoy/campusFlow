@@ -9,6 +9,7 @@ import '../../models/favorites.dart';
 import '../../services/campus_services.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/brand_mark.dart';
+import '../manager/manage_event_screen.dart';
 import '../manager/manager_panel_screen.dart';
 import 'club_detail_screen.dart';
 import 'club_list_screen.dart';
@@ -166,6 +167,16 @@ class _StudentShellState extends State<StudentShell> {
     );
   }
 
+  // Yönetici kendi planını (taslak da olabilir) yönetim ekranında açar.
+  void _openPlan(CampusEvent event) {
+    final services = widget.services;
+    if (services == null) return;
+    _push(
+      'plan:${event.id}',
+      (_) => ManageEventScreen(eventId: event.id, services: services),
+    );
+  }
+
   void _openClub(Club club) {
     _push(
       'club:${club.id}',
@@ -305,6 +316,8 @@ class _StudentShellState extends State<StudentShell> {
           ),
           EventCalendarScreen(
             data: data,
+            watchPlans: widget.services?.events.watchForClubs,
+            onPlan: _openPlan,
             now: now,
             favorites: _favorites,
             onEvent: _openEvent,

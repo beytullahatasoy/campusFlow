@@ -305,6 +305,29 @@ service cloud.firestore {
       allow update: if isClubAdmin(resource.data.clubId) && isAttendanceMark();
     }
 
-    // Rapor için istemci erişimi kapalıdır.
+    // ---- S6: faaliyet raporu ----
+
+    // Rapor yalnız tamamlanmış etkinlik için, etkinlik başına bir belgedir.
+    function isValidReport(eventId) {
+      let data = request.resource.data;
+      let fields = ['eventId', 'clubId', 'purpose', 'activities', 'outcomes',
+                    'evaluation', 'updatedAt'];
+      return data.keys().hasAll(fields) && data.keys().hasOnly(fields)
+        && data.eventId == eventId
+        && data.clubId == eventData(eventId).clubId
+        && eventData(eventId).status == 'completed'
+        && isText(data.purpose, 1, 2000)
+        && isText(data.activities, 1, 2000)
+        && isText(data.outcomes, 1, 2000)
+        && isText(data.evaluation, 1, 2000)
+        && data.updatedAt == request.time;
+    }
+
+    match /reports/{eventId} {
+      // Rapor henüz yokken de yetki etkinlikten denetlenebilir.
+      allow get: if isClubAdmin(eventData(eventId).clubId);
+      allow create, update: if isClubAdmin(request.resource.data.clubId)
+        && isValidReport(eventId);
+    }
   }
 }

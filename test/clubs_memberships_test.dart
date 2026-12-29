@@ -40,6 +40,7 @@ Future<void> _start(
         favoriteService: FakeFavoriteService(),
         taskService: FakeTaskService(),
         registrationService: FakeRegistrationService(),
+        reportService: FakeReportService(),
       ),
     ),
   );

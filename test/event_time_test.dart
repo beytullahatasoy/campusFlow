@@ -84,6 +84,7 @@ void main() {
             favorites: FakeFavoriteService(),
             tasks: FakeTaskService(),
             registrations: FakeRegistrationService(),
+            reports: FakeReportService(),
           ),
         ),
       ),

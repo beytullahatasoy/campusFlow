@@ -8,6 +8,7 @@ import '../../utils/campus_date.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/event_card.dart';
+import '../../widgets/live_data.dart';
 import '../../widgets/student_page.dart';
 
 class EventCalendarScreen extends StatefulWidget {
@@ -16,6 +17,8 @@ class EventCalendarScreen extends StatefulWidget {
     required this.now,
     required this.onEvent,
     required this.favorites,
+    this.watchPlans,
+    this.onPlan,
     super.key,
   });
 
@@ -23,6 +26,9 @@ class EventCalendarScreen extends StatefulWidget {
   final DateTime now;
   final ValueChanged<CampusEvent> onEvent;
   final Favorites favorites;
+  // Yöneticiye özel: topluluğun planlarını (taslaklar dahil) dinler ve açar.
+  final Stream<List<CampusEvent>> Function(List<String> clubIds)? watchPlans;
+  final ValueChanged<CampusEvent>? onPlan;
 
   @override
   State<EventCalendarScreen> createState() => _EventCalendarScreenState();
@@ -32,6 +38,12 @@ class _EventCalendarScreenState extends State<EventCalendarScreen> {
   late DateTime _selected;
   bool _weekly = false;
   bool _registeredOnly = false;
+  bool _plansOnly = false;
+
+  List<String> get _managedClubIds => [
+    for (final club in widget.data.clubs)
+      if (club.adminUids.contains(widget.data.profile.uid)) club.id,
+  ];
 
   DateTime get _today => campusDay(widget.now);
   DateTime get _firstDate => DateTime(_today.year - 1);
@@ -56,7 +68,25 @@ class _EventCalendarScreenState extends State<EventCalendarScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final eligible = widget.data.events.where(
+    final watch = widget.watchPlans;
+    final clubIds = _managedClubIds;
+    if (!_plansOnly || watch == null || clubIds.isEmpty) {
+      return _calendar(context, widget.data.events, widget.onEvent);
+    }
+    return LiveData<List<CampusEvent>>(
+      key: ValueKey(clubIds.join(',')),
+      open: () => watch(clubIds),
+      builder: (context, plans) =>
+          _calendar(context, plans, widget.onPlan ?? widget.onEvent),
+    );
+  }
+
+  Widget _calendar(
+    BuildContext context,
+    List<CampusEvent> source,
+    ValueChanged<CampusEvent> onTap,
+  ) {
+    final eligible = source.where(
       (event) =>
           !_registeredOnly || widget.data.registeredEventIds.contains(event.id),
     );
@@ -122,13 +152,27 @@ class _EventCalendarScreenState extends State<EventCalendarScreen> {
             children: [
               SectionHeading(dayLabel),
               const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: FilterChip(
-                  label: const Text('Katılımlarım'),
-                  selected: _registeredOnly,
-                  onSelected: (only) => setState(() => _registeredOnly = only),
-                ),
+              Wrap(
+                spacing: 8,
+                children: [
+                  FilterChip(
+                    label: const Text('Katılımlarım'),
+                    selected: _registeredOnly,
+                    onSelected: (only) => setState(() {
+                      _registeredOnly = only;
+                      _plansOnly = false;
+                    }),
+                  ),
+                  if (widget.watchPlans != null && _managedClubIds.isNotEmpty)
+                    FilterChip(
+                      label: const Text('Topluluğum'),
+                      selected: _plansOnly,
+                      onSelected: (only) => setState(() {
+                        _plansOnly = only;
+                        _registeredOnly = false;
+                      }),
+                    ),
+                ],
               ),
               const SizedBox(height: 12),
               if (events.isEmpty)
@@ -148,7 +192,7 @@ class _EventCalendarScreenState extends State<EventCalendarScreen> {
                       now: widget.now,
                       favorites: widget.favorites,
                       compact: true,
-                      onTap: () => widget.onEvent(event),
+                      onTap: () => onTap(event),
                     ),
                   ),
             ],

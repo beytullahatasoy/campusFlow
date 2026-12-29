@@ -15,6 +15,7 @@ import '../../widgets/student_page.dart';
 import 'event_form_screen.dart';
 import 'event_tasks_screen.dart';
 import 'participants_screen.dart';
+import 'report_screen.dart';
 
 // Tek bir etkinliğin yönetimi: düzenle, yayımla, iptal et, tamamla, sil.
 class ManageEventScreen extends StatefulWidget {
@@ -215,6 +216,19 @@ class _ManageEventScreenState extends State<ManageEventScreen> {
           ],
         ),
         const SizedBox(height: 12),
+        if (event.status == EventStatus.completed) ...[
+          AppCard(
+            child: ListTile(
+              leading: const Icon(Icons.description_outlined),
+              title: const Text('Faaliyet raporu'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => _open(
+                ReportScreen(event: event, service: widget.services.reports),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
         if (!draft) ...[
           AppCard(
             child: ListTile(

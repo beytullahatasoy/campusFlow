@@ -25,6 +25,7 @@ Future<void> _pump(WidgetTester tester, FakeAuthService auth) async {
         favoriteService: FakeFavoriteService(),
         taskService: FakeTaskService(),
         registrationService: FakeRegistrationService(),
+        reportService: FakeReportService(),
         clock: () => DateTime.utc(2027, 3, 11, 12),
       ),
     ),

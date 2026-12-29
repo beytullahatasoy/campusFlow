@@ -4,6 +4,7 @@ import 'package:campus_flow/data/sample_clubs.dart';
 import 'package:campus_flow/data/sample_events.dart';
 import 'package:campus_flow/models/campus_event.dart';
 import 'package:campus_flow/models/club.dart';
+import 'package:campus_flow/models/event_report.dart';
 import 'package:campus_flow/models/event_task.dart';
 import 'package:campus_flow/models/membership.dart';
 import 'package:campus_flow/models/registration.dart';
@@ -15,6 +16,7 @@ import 'package:campus_flow/services/favorite_service.dart';
 import 'package:campus_flow/services/membership_service.dart';
 import 'package:campus_flow/services/profile_service.dart';
 import 'package:campus_flow/services/registration_service.dart';
+import 'package:campus_flow/services/report_service.dart';
 import 'package:campus_flow/services/task_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -124,6 +126,10 @@ class FakeEventService implements EventService {
   @override
   Stream<List<CampusEvent>> watchForClub(String clubId) =>
       _watch((event) => event.clubId == clubId);
+
+  @override
+  Stream<List<CampusEvent>> watchForClubs(List<String> clubIds) =>
+      _watch((event) => clubIds.contains(event.clubId));
 
   @override
   Stream<CampusEvent?> watchEvent(String eventId) =>
@@ -274,6 +280,23 @@ class FakeRegistrationService implements RegistrationService {
   Future<void> setAttendance(Registration item, Attendance attendance) async {
     _items[Registration.documentId(item.eventId, item.userId)] =
         Registration.fromMap({...item.toMap(), 'attendance': attendance.name});
+    _changes.add(null);
+  }
+}
+
+class FakeReportService implements ReportService {
+  final items = <String, EventReport>{};
+  final _changes = StreamController<void>.broadcast();
+
+  @override
+  Stream<EventReport?> watch(String eventId) async* {
+    yield items[eventId];
+    yield* _changes.stream.map((_) => items[eventId]);
+  }
+
+  @override
+  Future<void> save(EventReport report) async {
+    items[report.eventId] = report;
     _changes.add(null);
   }
 }
