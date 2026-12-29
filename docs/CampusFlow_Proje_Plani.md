@@ -1,9 +1,9 @@
 # CampusFlow — Proje Planı ve Yazılım Gereksinimleri
 
-**Sürüm:** 1.1
+**Sürüm:** 1.2
 
 **Ders:** İleri Mobil Programlama — Kütahya Dumlupınar Üniversitesi  
-**Durum:** S0–S6 uygulandı; S7–S8 bekliyor
+**Durum:** S0–S6 uygulandı; platform ve teslim kontrolleri [raporda](Teslim.md)
 
 ## 1. Amaç ve kapsam
 
@@ -12,10 +12,10 @@ CampusFlow, DPÜ öğrencilerinin kampüs topluluklarını ve etkinlikleri keşf
 ### Kesinleşen kararlar
 
 - İlk sürüm yalnızca DPÜ odaklıdır. Gerçek üniversite bilgi sistemi, EBYS veya SKS sistemleriyle entegrasyon yapılmaz.
-- Öğrenci ve topluluk yöneticisi olmak üzere iki kullanım görünümü vardır. Topluluk başkanlığı başvurusunu uygulamadaki sistem yöneticisi onaylar; ilk sistem yöneticisi Firebase Console üzerinden `admins/{uid}` belgesiyle tanımlanır. Kullanıcı kendisine yönetici yetkisi veremez. Üye olmayan öğrenciler etkinliklere katılabilir ve toplulukları takip edebilir. Bildirimler yalnız uygulama içindedir.
-- Yoklama yönetici tarafından manuel olarak alınır. QR kod ve akademik takvim API entegrasyonu isteğe bağlıdır. Temel sürüm tamamlanınca ayrıca değerlendirilir.
+- Misafirler herkese açık içerikleri gezebilir. Doğrulanmış öğrenciler kendi verilerini yönetir. Onaylı üyeler atandıkları görevlerin durumunu değiştirebilir. Topluluk ve sistem yöneticilerinin ayrı panelleri vardır. Topluluk başkanlığı başvurusunu uygulamadaki sistem yöneticisi onaylar; ilk sistem yöneticisi Firebase Console üzerinden `admins/{uid}` belgesiyle tanımlanır. Öğrencinin kendi başvurusunu onaylama yetkisi yoktur. Üye olmayan öğrenciler etkinliklere katılabilir ve toplulukları takip edebilir. Bildirimler yalnız uygulama içindedir.
+- Yoklama yönetici tarafından manuel olarak alınır. QR kod, hava durumu ve akademik takvim API entegrasyonu kapsam dışıdır.
 - Flutter/Dart, Firebase Authentication, Cloud Firestore ve Security Rules kullanılır. Derste işlenen setState, callback, Navigator, Future, async/await ve StreamBuilder tercih edilir.
-- Kapsam işlevsel olarak zengin tutulur; açıklanması gereksiz yere zor mimariler, ayrı backend, mesajlaşma ve bildirim altyapısı ilk sürüm kapsamında değildir.
+- Kapsam işlevsel olarak zengin tutulur; açıklanması gereksiz yere zor mimariler, ayrı backend, mesajlaşma ve push bildirim altyapısı ilk sürüm kapsamında değildir.
 - Uygulama akademik prototiptir; önceden tanımlanan örnek topluluklar ve test hesaplarıyla gösterilir. Resmî topluluk kabulü veya SKS etkinlik onayı sağladığı iddia edilmez.
 
 ## 2. Kullanıcı rolleri ve yetkiler
@@ -27,17 +27,17 @@ CampusFlow, DPÜ öğrencilerinin kampüs topluluklarını ve etkinlikleri keşf
 | Topluluk profilini düzenleme | Hayır | Yetkili olduğu topluluk |
 | Üyelik kabul/ret ve üye çıkarma | Hayır | Yetkili olduğu topluluk |
 | Etkinlik, hazırlık görevi, yayın ve iptal yönetimi | Hayır | Yetkili olduğu topluluk |
-| Atanan görevi görüntüleme ve durum bildirimi | Kendi görevi | Kendi topluluğunun görevleri |
+| Atanan görevi görüntüleme ve durum bildirimi | Onaylı üyeyse kendi görevi | Kendi topluluğunun görevleri |
 | Katılımcı listesi ve manuel yoklama | Kendi katılım durumu | Kendi etkinliğinin katılımcıları |
 | Faaliyet raporu ve istatistikler | Hayır | Kendi topluluğu |
 
-Yönetici, normal öğrenci özelliklerini de kullanabilir. Yetki genel bir kullanıcı rolüyle değil, ilgili topluluğun güvenilir yönetici UID listesiyle belirlenir. Yönetici listesini yalnız güvenilir Firebase yöneticisi değiştirebilir.
+Yönetici, normal öğrenci özelliklerini de kullanabilir. Yetki genel bir kullanıcı rolüyle değil, ilgili topluluğun güvenilir yönetici UID listesiyle belirlenir. Uygulamada adminUids listesini yalnız sistem yöneticisi değiştirebilir. Bu rol tek başına topluluk görevlerini okuma yetkisi vermez.
 
 ## 3. Fonksiyonel gereksinimler
 
 ### FR-01 — Hesap ve profil
 
-E-posta/şifre ile hesap oluşturma, kayıt sonrası e-posta doğrulama, giriş, çıkış, şifre sıfırlama, Google ile giriş (temel akış çalıştıktan sonra doğrulanacak) ve profil düzenleme. Oturum denetimini AuthGate yapar; giriş yapmadan etkinlikler ve topluluklar gezilebilir, işlem yapmak için giriş gerekir. Doğrulanmamış e-posta ile korumalı verilere erişilemez. Profil alanları: ad soyad, bölüm, sınıf, ilgi alanları. Üniversite DPÜ olarak sabittir. Parolalar Firestore'a yazılmaz.
+E-posta/şifre ile hesap oluşturma, kayıt sonrası e-posta doğrulama, giriş, çıkış, şifre sıfırlama, Google ile giriş (web ve Android kodu mevcut, gerçek hesapla doğrulama açık) ve profil düzenleme. Oturum denetimini AuthGate yapar; giriş yapmadan etkinlikler ve topluluklar gezilebilir, işlem yapmak için giriş gerekir. Doğrulanmamış e-posta ile korumalı verilere erişilemez. Profil alanları: ad soyad, bölüm, sınıf, ilgi alanları. Üniversite DPÜ olarak sabittir. Parolalar Firestore'a yazılmaz.
 
 Kabul koşulu: kullanıcı geçerli bilgilerle kayıt olur, doğrulama sonrası ana ekrana geçer, profilini günceller ve yeniden giriş yaptığında verileri korunur. Hatalı alanlar açıklayıcı mesajla reddedilir.
 
@@ -85,6 +85,10 @@ Tamamlanan etkinlik için yönetici amaç, yapılan çalışma, elde edilen çı
 
 Kabul koşulu: etkinlik tamamlanınca rapor formu erişilebilir olur; bir rapor oluşturulup düzenlenebilir, ilerleme ve katılım sayıları gerçek kayıtlarla tutarlıdır.
 
+### FR-09 — Başkanlık, takip ve bildirimler
+
+Kayıt tercihleri başvuru oluşturur. Sistem yöneticisi danışman bilgisini dışarıda doğrular. Onay veya yetki kaldırma sırasında başvuru ve topluluk birlikte yazılır. Ret gerekçesi zorunludur. Retten sonra tekrar başvurulabilir. Takip üyelikten bağımsızdır. Uygulama içi bildirimler canlı veriden türetilir, okuma zamanı kullanıcıya özeldir.
+
 ## 4. Ekran ve navigasyon planı
 
 | Ekran | İçerik / geçiş |
@@ -106,15 +110,15 @@ Kabul koşulu: etkinlik tamamlanınca rapor formu erişilebilir olur; bir rapor 
 
 ## 5. Firestore veri modeli ve iş kuralları
 
-Dart'ta `UserProfile`, `Club`, `Membership` ve `CampusEvent` modelleri mevcut. S3–S6’da kalıcı favori, `EventTask`, `Registration` ve `EventReport` modelleri ilgili aşamada eklenir. Gerekli `fromMap` ve `toMap` dönüşümleri kullanılır. Servisler Firestore `Timestamp` ve Dart `DateTime` arasında dönüşüm yapar. Belge kimlikleri referans olarak kullanılır. Parolalar ve servis hesabı anahtarları veri modeline dahil edilmez.
+Dart’ta `UserProfile`, `Club`, `Membership` ve `CampusEvent` modelleri mevcut. Favoriler, EventTask, Registration ve EventReport Firestore verileriyle çalışır. Gerekli `fromMap` ve `toMap` dönüşümleri kullanılır. Servisler Firestore `Timestamp` ve Dart `DateTime` arasında dönüşüm yapar. Belge kimlikleri referans olarak kullanılır. Parolalar ve servis hesabı anahtarları veri modeline dahil edilmez.
 
 | Koleksiyon / belge yolu | Önemli alanlar |
 |---|---|
 | users/{uid} | displayName, email, university, department, year, interests, createdAt, updatedAt |
 | clubs/{clubId} | name, description, category, contact, adminUids, logoUrl |
 | memberships/{clubId_uid} | clubId, userId, displayName, status, createdAt |
-| events/{eventId} | clubId, title, description, category, startsAt, endsAt, type, venue (mekân veya online bağlantı), outdoor (mevcut modelde isteğe bağlı etkinlik niteliği), speaker, imageUrl, status, createdAt |
-| tasks/{taskId} | eventId, clubId, title, description, assignedTo (nullable), dueAt, status |
+| events/{eventId} | clubId, title, description, category, startsAt, endsAt, type, venue (mekân veya online bağlantı), outdoor (mevcut modelde isteğe bağlı etkinlik niteliği), speaker, imageUrl, status, createdAt, publishedAt, updatedAt, draftTaskCount, lastTaskId |
+| tasks/{taskId} | eventId, clubId, title, description, assignedTo (nullable), assignedAt, dueAt, status |
 | registrations/{eventId_uid} | eventId, clubId, userId, displayName, attendance, createdAt |
 | users/{uid}/favorites/{eventId} | eventId, savedAt |
 | reports/{eventId} | eventId, clubId, purpose, activities, outcomes, evaluation, updatedAt |
@@ -125,6 +129,8 @@ Dart'ta `UserProfile`, `Club`, `Membership` ve `CampusEvent` modelleri mevcut. S
 
 Bildirim zamanları için events `publishedAt`/`updatedAt`, memberships `updatedAt`, tasks `assignedAt` alanlarını da taşır.
 
+Taslak silme için doğrulanmış görev sayısı sıfır olmalıdır. Ayrıntılar [S4](S4_Kod_Anlatimi.md) belgesindedir.
+
 Tekil üyelik ve etkinlik kayıtları deterministik belge kimlikleriyle tutulur. clubId/eventId ve kullanıcı UID'si oluşturulduktan sonra değiştirilemez; referanslar üst kayıtlarla eşleşmelidir. İlişkili kayıtlardaki displayName, yalnız ilgili yöneticinin işini görecek isim bilgisidir; özel profil bilgisi ve e-posta paylaşılmaz. İsim anlık görüntüsünün güncellenmesi ayrı bir geliştirme konusu olabilir. Kayıt iptali başlangıç öncesinde kendi kaydını siler. Manuel yoklama değeri kayıt oluşturulurken unmarked, yönetici tarafından present/absent olur.
 
 Mevcut kullanıcı belgesinde `email` Auth token’ındaki adresle eşleşir, `university` DPÜ olarak sabittir. `createdAt` oluşturma zamanı, `updatedAt` son profil güncellemesidir. Profil yalnız belge sahibine açıktır. S2’de kullanıcı, topluluk ve üyelik belgeleri Firestore’a bağlıdır. Etkinlik modeli ve ilgili ekranlar örnek veriyi kullanır. S3–S6 yolları aşağıdaki geliştirme aşamalarında bağlanır.
@@ -134,7 +140,7 @@ Filtreler Firestore sorgularında izin koşullarıyla uyumlu kurulur; örneğin 
 ## 6. Güvenlik ve hata yönetimi
 
 - Firebase AuthGate e-posta doğrulama ve oturum durumunu kontrol eder. Korumalı Firestore yollarında request.auth ve doğrulanmış e-posta kontrol edilir.
-- users belgesi yalnız sahibine okunur/yazılır; profil alanları dışındaki yetki alanları istemciden değiştirilemez. adminUids yalnız yetkili Console işlemiyle atanır; topluluk yöneticisi kendi listesini değiştiremez.
+- users belgesi yalnız sahibine okunur/yazılır; profil alanları dışındaki yetki alanları istemciden değiştirilemez. adminUids uygulamada sistem yöneticisi tarafından güncellenir; topluluk yöneticisi kendi listesini değiştiremez.
 - Topluluklar herkesçe okunur. Taslak etkinlikleri yalnız ilgili yönetici okur; yayımlanmış/iptal/tamamlanmış etkinlikler giriş yapmadan da okunur. Yazma işlemleri doğrulanmış kullanıcı ister.
 - Etkinlik oluşturma, güncelleme, yayınlama, iptal ve silme yalnız ilgili topluluk yöneticisine açıktır. Security Rules, alan tiplerini ve izinli durum geçişlerini doğrular. Tarih sırası ve gerekli alanlar formda ve mümkün olan kurallarda denetlenir.
 - Üyelik ve katılım oluşturulurken userId oturum UID'siyle eşleşir; kullanıcı kendi başvurusunun onay durumunu veya kendi yoklama sonucunu değiştiremez. Yönetici yalnız yetkili topluluktaki kayıtların ilgili durum alanlarını değiştirebilir. Üyelik durum geçişleri ve öğrencinin yeniden başvuru istisnası kurallarla doğrulanır.
@@ -211,7 +217,7 @@ Demo: yönetici A etkinlik taslağı oluşturur, hazırlık görevlerini ekler v
 | Proje tanıtım sunumu | 5 | Amaç, özellikler, teknolojiler, ekranlar (3–5 slayt) |
 | Koda hâkimiyet | 30 | Her üye kodu açıklar; üç soru, her biri 10 puan |
 | Normal toplam | 100 | Çalışan özellikler ve canlı değerlendirme |
-| REST API entegrasyonu | +10 | Dersin ek puan kriteri. Akademik takvim API’si isteğe bağlı olarak değerlendirilirse gösterilebilir. |
+| REST API entegrasyonu | +10 | Kapsam dışı, puan talep edilmiyor. |
 
 Kaynak: Dersin “Proje Değerlendirme Kriterleri” belgesi ve 1–9. hafta sunum/laboratuvarları. Canlı çalışmayan özellik açıklanabilirse kriter puanının yarısı, açıklanamazsa sıfır verilir; kod sorgusunda AI araçları kullanılamaz. Puanlar hedef olup garanti değildir.
 
@@ -223,9 +229,11 @@ Her adım sonunda: değişen dosyaları ve önemli fonksiyonların ne yaptığı
 
 Koda hâkimiyet hazırlığı: her modül için “hangi veri nerede tutulur?”, “State nasıl güncellenir?”, “yetki nerede kontrol edilir?”, “async işlem başarısızsa ne olur?” ve “ekranlar arası veri nasıl aktarılır?” sorularını her ekip üyesinin cevaplayabilmesi gerekir.
 
+### Teslim ve savunma
+
+[Dosya eşleştirmeleri, demo senaryosu, savunma soruları ve platform sonuçları](Teslim.md).
+
 ## 12. Başvurulacak kaynaklar ve sonraki aşama
 
 - Ders materyalleri: Sunumlar.zip (1–9. hafta) ve Proje Değerlendirme Kriterleri.docx.
 - DPÜ SKS Etkinlik Başvuru sayfası: https://sks.dpu.edu.tr/tr/index/sayfa/13196/etkinlik-basvuru (organizasyon ve raporlama ihtiyacına referans; resmî entegrasyon yok).
-
-Akademik takvim API entegrasyonu ve QR kod, zorunlu modüller tamamlandıktan sonra ayrı kapsam kararları olarak ele alınır.
