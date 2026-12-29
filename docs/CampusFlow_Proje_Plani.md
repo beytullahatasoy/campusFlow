@@ -37,7 +37,7 @@ Yönetici, normal öğrenci özelliklerini de kullanabilir. Yetki genel bir kull
 
 ### FR-01 — Hesap ve profil
 
-E-posta/şifre ile hesap oluşturma, kayıt sonrası e-posta doğrulama, giriş, çıkış, şifre sıfırlama, Google ile giriş (temel akış çalıştıktan sonra doğrulanacak) ve profil düzenleme. Oturum denetimini AuthGate yapar; doğrulanmamış e-posta ile korumalı verilere erişilemez. Profil alanları: ad soyad, bölüm, sınıf, ilgi alanları. Üniversite DPÜ olarak sabittir. Parolalar Firestore'a yazılmaz.
+E-posta/şifre ile hesap oluşturma, kayıt sonrası e-posta doğrulama, giriş, çıkış, şifre sıfırlama, Google ile giriş (temel akış çalıştıktan sonra doğrulanacak) ve profil düzenleme. Oturum denetimini AuthGate yapar; giriş yapmadan etkinlikler ve topluluklar gezilebilir, işlem yapmak için giriş gerekir. Doğrulanmamış e-posta ile korumalı verilere erişilemez. Profil alanları: ad soyad, bölüm, sınıf, ilgi alanları. Üniversite DPÜ olarak sabittir. Parolalar Firestore'a yazılmaz.
 
 Kabul koşulu: kullanıcı geçerli bilgilerle kayıt olur, doğrulama sonrası ana ekrana geçer, profilini günceller ve yeniden giriş yaptığında verileri korunur. Hatalı alanlar açıklayıcı mesajla reddedilir.
 
@@ -89,7 +89,7 @@ Kabul koşulu: etkinlik tamamlanınca rapor formu erişilebilir olur; bir rapor 
 
 | Ekran | İçerik / geçiş |
 |---|---|
-| Giriş / Kayıt / Doğrulama | AuthGate oturuma göre uygun ekranı açar |
+| Giriş / Kayıt / Doğrulama | Uygulama ana sayfayla açılır; misafir Giriş sekmesinden girer, AuthGate oturuma göre ekranı seçer |
 | Ana sayfa | Kampüs etkinlikleri, kategoriler, arama, yaklaşanlar |
 | Topluluklar | Liste → topluluk detayı → üyelik başvurusu |
 | Etkinlikler | Liste → etkinlik detayı → kayıt/favori |
@@ -135,7 +135,7 @@ Filtreler Firestore sorgularında izin koşullarıyla uyumlu kurulur; örneğin 
 
 - Firebase AuthGate e-posta doğrulama ve oturum durumunu kontrol eder. Korumalı Firestore yollarında request.auth ve doğrulanmış e-posta kontrol edilir.
 - users belgesi yalnız sahibine okunur/yazılır; profil alanları dışındaki yetki alanları istemciden değiştirilemez. adminUids yalnız yetkili Console işlemiyle atanır; topluluk yöneticisi kendi listesini değiştiremez.
-- Topluluklar doğrulanmış kullanıcılarca okunur. Taslak etkinlikleri yalnız ilgili yönetici; yayımlanmış/iptal/tamamlanmış etkinlikleri doğrulanmış öğrenciler okuyabilir.
+- Topluluklar herkesçe okunur. Taslak etkinlikleri yalnız ilgili yönetici okur; yayımlanmış/iptal/tamamlanmış etkinlikler giriş yapmadan da okunur. Yazma işlemleri doğrulanmış kullanıcı ister.
 - Etkinlik oluşturma, güncelleme, yayınlama, iptal ve silme yalnız ilgili topluluk yöneticisine açıktır. Security Rules, alan tiplerini ve izinli durum geçişlerini doğrular. Tarih sırası ve gerekli alanlar formda ve mümkün olan kurallarda denetlenir.
 - Üyelik ve katılım oluşturulurken userId oturum UID'siyle eşleşir; kullanıcı kendi başvurusunun onay durumunu veya kendi yoklama sonucunu değiştiremez. Yönetici yalnız yetkili topluluktaki kayıtların ilgili durum alanlarını değiştirebilir. Üyelik durum geçişleri ve öğrencinin yeniden başvuru istisnası kurallarla doğrulanır.
 - Görev ataması geçerli onaylı üyeyi referans alır. Yönetici yetkili topluluğun görevlerini yönetir; atanan ve üyeliği hâlâ onaylı kullanıcı sadece status alanını değiştirebilir. Başka görevlerin listesi yetkisiz kişiye açılmaz.

@@ -16,6 +16,9 @@ const _authEmulatorPort = int.fromEnvironment(
   'FIREBASE_AUTH_EMULATOR_PORT',
   defaultValue: 9099,
 );
+// Gerçek telefonda USB ile (adb reverse) çalışırken 127.0.0.1 verilir. Boş
+// bırakılırsa Android emülatörü bilgisayara kendiliğinden bağlanır.
+const _emulatorHost = String.fromEnvironment('FIREBASE_EMULATOR_HOST');
 const _firestoreEmulatorPort = int.fromEnvironment(
   'FIREBASE_FIRESTORE_EMULATOR_PORT',
   defaultValue: 8080,
@@ -24,10 +27,17 @@ const _firestoreEmulatorPort = int.fromEnvironment(
 Future<void> initializeFirebase() async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   if (_useEmulator) {
-    await FirebaseAuth.instance.useAuthEmulator('localhost', _authEmulatorPort);
+    const custom = _emulatorHost != '';
+    const host = custom ? _emulatorHost : 'localhost';
+    await FirebaseAuth.instance.useAuthEmulator(
+      host,
+      _authEmulatorPort,
+      automaticHostMapping: !custom,
+    );
     FirebaseFirestore.instance.useFirestoreEmulator(
-      'localhost',
+      host,
       _firestoreEmulatorPort,
+      automaticHostMapping: !custom,
     );
   }
 }

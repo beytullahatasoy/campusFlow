@@ -11,7 +11,11 @@ import '../../services/campus_services.dart';
 import '../../services/notification_center.dart';
 import '../admin/admin_panel_screen.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_button.dart';
 import '../../widgets/brand_mark.dart';
+import '../../widgets/empty_state.dart';
+import '../../widgets/sign_in_prompt.dart';
+import '../../widgets/student_page.dart';
 import '../manager/manage_event_screen.dart';
 import '../manager/manager_panel_screen.dart';
 import 'club_detail_screen.dart';
@@ -61,6 +65,10 @@ class StudentShell extends StatefulWidget {
     this.onRetryEvents,
     this.openClubRequest = false,
     this.onClubRequestOpened,
+    this.onSignIn,
+    this.initialEvent,
+    this.initialClub,
+    this.onInitialOpened,
     super.key,
   });
 
@@ -83,6 +91,13 @@ class StudentShell extends StatefulWidget {
   // Kayıtta "başkanıyım" denildiyse başvuru formu bir kez açılır.
   final bool openClubRequest;
   final VoidCallback? onClubRequestOpened;
+  // Verilirse misafir modudur. event/club: girişten sonra dönülecek sayfa.
+  final void Function({required bool register, CampusEvent? event, Club? club})?
+  onSignIn;
+  // Giriş öncesinde bakılan sayfa; bir kez yeniden açılır.
+  final CampusEvent? initialEvent;
+  final Club? initialClub;
+  final VoidCallback? onInitialOpened;
 
   @override
   State<StudentShell> createState() => _StudentShellState();
@@ -91,9 +106,11 @@ class StudentShell extends StatefulWidget {
 class _StudentShellState extends State<StudentShell> {
   // Favoriler bu State'e aittir: kullanıcı değişince State de yenilenir.
   late final _favorites = Favorites(
-    service: widget.services?.favorites,
+    service: _guest ? null : widget.services?.favorites,
     uid: widget.data.profile.uid,
+    requireSignIn: _guest ? _promptSignIn : null,
   );
+  bool get _guest => widget.onSignIn != null;
   // Üstte açılan sayfalar da canlı veriyi görsün diye veri bir notifier'da.
   late final _data = ValueNotifier(widget.data);
   // Açık olan detay sayfaları; aynı sayfa üst üste açılmaz.
@@ -119,8 +136,21 @@ class _StudentShellState extends State<StudentShell> {
     // Uygulama arka plandan dönünce saati hemen güncelle.
     _lifecycle = AppLifecycleListener(onResume: _refreshTime);
 
+    if (widget.initialEvent != null || widget.initialClub != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        widget.onInitialOpened?.call();
+        if (widget.initialEvent case final event?) {
+          _openEvent(event);
+        } else if (widget.initialClub case final club?) {
+          _openClub(club);
+        }
+      });
+    }
+
     final services = widget.services;
-    if (services == null) return;
+    // Misafirin kişisel verisi yoktur.
+    if (services == null || _guest) return;
     _notifications = NotificationCenter(services: services, data: widget.data);
     // Menüyü göstermek için; asıl yetki güvenlik kurallarında denetlenir.
     _adminSubscription = services.requests
@@ -136,6 +166,12 @@ class _StudentShellState extends State<StudentShell> {
         _openClubRequest();
       });
     }
+  }
+
+  Future<void> _promptSignIn({CampusEvent? event, Club? club}) async {
+    final register = await showSignInPrompt(context);
+    if (register == null || !mounted) return;
+    widget.onSignIn?.call(register: register, event: event, club: club);
   }
 
   void _openClubRequest() {
@@ -232,14 +268,18 @@ class _StudentShellState extends State<StudentShell> {
     _refreshTime();
     _push(
       'event:${event.id}',
-      (_) => EventDetailScreen(
-        event: event,
-        clubName: widget.data.clubName(event.clubId),
-        favorites: _favorites,
-        now: _now,
-        profile: widget.data.profile,
-        registrationService: widget.services?.registrations,
-        eventService: widget.services?.events,
+      (_) => ValueListenableBuilder<StudentData>(
+        valueListenable: _data,
+        builder: (context, data, _) => EventDetailScreen(
+          event: event,
+          clubName: data.clubName(event.clubId),
+          favorites: _favorites,
+          now: _now,
+          profile: _guest ? null : data.profile,
+          registrationService: _guest ? null : widget.services?.registrations,
+          eventService: widget.services?.events,
+          onSignIn: _guest ? () => _promptSignIn(event: event) : null,
+        ),
       ),
     );
   }
@@ -270,9 +310,10 @@ class _StudentShellState extends State<StudentShell> {
           favorites: _favorites,
           onEvent: _openEvent,
           clubService: widget.services?.clubs,
-          membershipService: widget.services?.memberships,
-          profile: _data.value.profile,
-          followService: widget.services?.follows,
+          membershipService: _guest ? null : widget.services?.memberships,
+          profile: _guest ? null : _data.value.profile,
+          followService: _guest ? null : widget.services?.follows,
+          onSignIn: _guest ? () => _promptSignIn(club: club) : null,
           onManage: _manageClub,
         ),
       ),
@@ -343,6 +384,42 @@ class _StudentShellState extends State<StudentShell> {
     );
   }
 
+  // Misafirde son sekme Profil yerine Giriş olur.
+  String _label(_StudentTab tab) =>
+      _guest && tab == _StudentTab.profile ? 'Giriş' : tab.label;
+
+  IconData _icon(_StudentTab tab, bool selected) {
+    if (_guest && tab == _StudentTab.profile) return Icons.login;
+    return selected ? tab.selectedIcon : tab.icon;
+  }
+
+  Widget _guestPage() => StudentPage(
+    maxWidth: 500,
+    title: 'Hesabın',
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const EmptyState(
+          message:
+              'Etkinliklere kayıt olmak, toplulukları takip etmek ve '
+              'bildirim almak için giriş yap.',
+          icon: Icons.person_outline,
+        ),
+        const SizedBox(height: 16),
+        AppButton(
+          label: 'Giriş yap',
+          onPressed: () => widget.onSignIn?.call(register: false),
+        ),
+        const SizedBox(height: 8),
+        AppButton(
+          label: 'Kayıt ol',
+          outlined: true,
+          onPressed: () => widget.onSignIn?.call(register: true),
+        ),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final data = widget.data;
@@ -371,7 +448,9 @@ class _StudentShellState extends State<StudentShell> {
             onRetryEvents: widget.onRetryEvents,
             onBrowseEvents: _browseEvents,
             onBrowseClubs: () => _selectTab(_StudentTab.clubs),
-            onOpenProfile: () => _selectTab(_StudentTab.profile),
+            onOpenProfile: _guest
+                ? null
+                : () => _selectTab(_StudentTab.profile),
           ),
           ClubListScreen(
             clubs: data.clubs,
@@ -400,22 +479,26 @@ class _StudentShellState extends State<StudentShell> {
             favorites: _favorites,
             onEvent: _openEvent,
           ),
-          StudentProfileScreen(
-            data: data,
-            onManageClub: widget.services == null ? null : _manageClub,
-            onClubRequest: widget.services == null ? null : _openClubRequest,
-            onAdmin: _isAdmin
-                ? () => _push(
-                    'admin',
-                    (_) => AdminPanelScreen(service: widget.services!.requests),
-                  )
-                : null,
-            photoUrl: widget.photoUrl,
-            onCollection: _openCollection,
-            onEditProfile: widget.onEditProfile,
-            onOpenSettings: widget.onOpenSettings,
-            onSignOut: widget.onSignOut,
-          ),
+          if (_guest)
+            _guestPage()
+          else
+            StudentProfileScreen(
+              data: data,
+              onManageClub: widget.services == null ? null : _manageClub,
+              onClubRequest: widget.services == null ? null : _openClubRequest,
+              onAdmin: _isAdmin
+                  ? () => _push(
+                      'admin',
+                      (_) =>
+                          AdminPanelScreen(service: widget.services!.requests),
+                    )
+                  : null,
+              photoUrl: widget.photoUrl,
+              onCollection: _openCollection,
+              onEditProfile: widget.onEditProfile,
+              onOpenSettings: widget.onOpenSettings,
+              onSignOut: widget.onSignOut,
+            ),
         ],
       ),
     );
@@ -432,6 +515,20 @@ class _StudentShellState extends State<StudentShell> {
           titleSpacing: 16,
           title: const _BrandHeader(),
           actions: [
+            // Dar ekranda veya büyük yazıda metin sığmaz; simge gösterilir.
+            if (_guest &&
+                MediaQuery.textScalerOf(context).scale(14) * 16 >
+                    MediaQuery.sizeOf(context).width)
+              IconButton(
+                tooltip: 'Giriş yap',
+                onPressed: () => widget.onSignIn!(register: false),
+                icon: const Icon(Icons.login),
+              )
+            else if (_guest)
+              TextButton(
+                onPressed: () => widget.onSignIn!(register: false),
+                child: const Text('Giriş yap'),
+              ),
             if (_notifications case final center?)
               ListenableBuilder(
                 listenable: Listenable.merge([center, _now]),
@@ -467,9 +564,9 @@ class _StudentShellState extends State<StudentShell> {
                     destinations: [
                       for (final tab in _StudentTab.values)
                         NavigationRailDestination(
-                          icon: Icon(tab.icon),
-                          selectedIcon: Icon(tab.selectedIcon),
-                          label: Text(tab.label),
+                          icon: Icon(_icon(tab, false)),
+                          selectedIcon: Icon(_icon(tab, true)),
+                          label: Text(_label(tab)),
                         ),
                     ],
                   ),
@@ -500,9 +597,9 @@ class _StudentShellState extends State<StudentShell> {
                       destinations: [
                         for (final tab in _StudentTab.values)
                           NavigationDestination(
-                            icon: Icon(tab.icon),
-                            selectedIcon: Icon(tab.selectedIcon),
-                            label: tab.label,
+                            icon: Icon(_icon(tab, false)),
+                            selectedIcon: Icon(_icon(tab, true)),
+                            label: _label(tab),
                             tooltip: '',
                           ),
                       ],

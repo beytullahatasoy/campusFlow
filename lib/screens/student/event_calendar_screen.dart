@@ -155,14 +155,16 @@ class _EventCalendarScreenState extends State<EventCalendarScreen> {
               Wrap(
                 spacing: 8,
                 children: [
-                  FilterChip(
-                    label: const Text('Katılımlarım'),
-                    selected: _registeredOnly,
-                    onSelected: (only) => setState(() {
-                      _registeredOnly = only;
-                      _plansOnly = false;
-                    }),
-                  ),
+                  // Misafirin katılımı olmaz.
+                  if (widget.data.profile.uid.isNotEmpty)
+                    FilterChip(
+                      label: const Text('Katılımlarım'),
+                      selected: _registeredOnly,
+                      onSelected: (only) => setState(() {
+                        _registeredOnly = only;
+                        _plansOnly = false;
+                      }),
+                    ),
                   if (widget.watchPlans != null && _managedClubIds.isNotEmpty)
                     FilterChip(
                       label: const Text('Topluluğum'),

@@ -30,6 +30,7 @@ class ClubDetailScreen extends StatefulWidget {
     this.profile,
     this.onManage,
     this.followService,
+    this.onSignIn,
     super.key,
   });
 
@@ -43,6 +44,7 @@ class ClubDetailScreen extends StatefulWidget {
   final UserProfile? profile;
   final ValueChanged<Club>? onManage;
   final FollowService? followService;
+  final VoidCallback? onSignIn;
 
   @override
   State<ClubDetailScreen> createState() => _ClubDetailScreenState();
@@ -129,6 +131,10 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
             ),
           ),
         ),
+        if (widget.onSignIn case final signIn?) ...[
+          const SizedBox(height: 14),
+          AppButton(label: 'Üye ol veya takip et', onPressed: signIn),
+        ],
         if (widget.followService case final follows? when profile != null) ...[
           const SizedBox(height: 14),
           FollowButton(clubId: club.id, userId: profile.uid, service: follows),

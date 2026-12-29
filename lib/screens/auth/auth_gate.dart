@@ -26,6 +26,7 @@ import '../student/account_settings_screen.dart';
 import '../student/student_shell.dart';
 import 'login_screen.dart';
 import 'profile_form_screen.dart';
+import 'register_screen.dart';
 import 'verify_email_screen.dart';
 
 // Uygulamanın kapısı. Kullanıcının durumuna göre hangi ekranın açılacağına
@@ -92,6 +93,9 @@ class _AuthGateState extends State<AuthGate> {
   String? _uid;
   SignupChoices? _choices;
   bool _openRequest = false;
+  // Misafirin giriş öncesinde baktığı sayfa.
+  CampusEvent? _returnEvent;
+  Club? _returnClub;
   Stream<List<Club>>? _signupClubs;
   bool _ready = false;
 
@@ -113,6 +117,11 @@ class _AuthGateState extends State<AuthGate> {
     // yapan biri geri tuşuyla korumalı ekranlara dönemez.
     if (_ready && changed) {
       Navigator.of(context).popUntil((route) => route.isFirst);
+    }
+    // Çıkış yapınca (veya doğrulama yarıda kalınca) dönüş hedefi unutulur.
+    if (user == null && changed) {
+      _returnEvent = null;
+      _returnClub = null;
     }
     setState(() {
       _ready = true;
@@ -190,12 +199,72 @@ class _AuthGateState extends State<AuthGate> {
     }
   }
 
+  // Giriş yapmadan gezinme: yalnız herkese açık etkinlik ve topluluklar.
+  Widget _guestShell() {
+    _clubStream ??= _services.clubs.watchAll();
+    _eventStream ??= _services.events.watchPublic();
+    return StreamBuilder<List<Club>>(
+      key: const ValueKey('guest'),
+      stream: _clubStream,
+      builder: (context, clubs) => StreamBuilder<List<CampusEvent>>(
+        stream: _eventStream,
+        builder: (context, events) => StudentShell(
+          key: const ValueKey('guest'),
+          clock: widget.clock,
+          data: StudentData(
+            clubs: clubs.data ?? const [],
+            events: events.data ?? const [],
+            profile: UserProfile(
+              uid: '',
+              email: '',
+              displayName: '',
+              department: '',
+              year: -1,
+              interests: const [],
+            ),
+          ),
+          services: _services,
+          onSignIn: _openSignIn,
+          clubsLoading: clubs.connectionState == ConnectionState.waiting,
+          clubsError: clubs.error,
+          onRetryClubs: () =>
+              setState(() => _clubStream = _services.clubs.watchAll()),
+          eventsLoading: events.connectionState == ConnectionState.waiting,
+          eventsError: events.error,
+          onRetryEvents: () =>
+              setState(() => _eventStream = _services.events.watchPublic()),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openSignIn({
+    required bool register,
+    CampusEvent? event,
+    Club? club,
+  }) async {
+    _returnEvent = event;
+    _returnClub = club;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => register
+            ? RegisterScreen(authService: _auth)
+            : LoginScreen(authService: _auth),
+      ),
+    );
+    // Giriş yapmadan geri dönüldüyse hedef unutulur.
+    if (mounted && _auth.currentUser == null) {
+      _returnEvent = null;
+      _returnClub = null;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!_ready) return const StatusScreen(loading: true);
 
     final user = _auth.currentUser;
-    if (user == null) return LoginScreen(authService: _auth);
+    if (user == null) return _guestShell();
 
     if (!user.emailVerified) {
       return VerifyEmailScreen(
@@ -266,6 +335,12 @@ class _AuthGateState extends State<AuthGate> {
                   ),
                 ),
                 services: _services,
+                initialEvent: _returnEvent,
+                initialClub: _returnClub,
+                onInitialOpened: () {
+                  _returnEvent = null;
+                  _returnClub = null;
+                },
                 openClubRequest: _openRequest,
                 onClubRequestOpened: () => _openRequest = false,
                 clubsLoading: clubs.connectionState == ConnectionState.waiting,

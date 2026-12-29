@@ -174,8 +174,9 @@ test('verified users browse clubs, while only the assigned manager edits profile
   await seedClubs();
   const own = doc(as('yoneticiA'), 'clubs/yazilim');
   await assertSucceeds(getDocs(collection(as('ayse'), 'clubs')));
-  await assertFails(getDocs(collection(env.unauthenticatedContext().firestore(), 'clubs')));
-  await assertFails(getDoc(doc(as('ayse', { email_verified: false }), 'clubs/yazilim')));
+  const guest = env.unauthenticatedContext().firestore();
+  await assertSucceeds(getDocs(collection(guest, 'clubs')));
+  await assertFails(updateDoc(doc(guest, 'clubs/yazilim'), { contact: 'x' }));
   await assertSucceeds(updateDoc(own, {
     description: 'Yeni açıklama', contact: 'yeni@example.org',
   }));
@@ -644,4 +645,21 @@ test('notification timestamps must come from the server', async () => {
   await seedEvent('e2');
   await assertSucceeds(setDoc(taskDoc('yoneticiA'),
     task({ eventId: 'e2', assignedAt: serverTimestamp() })));
+});
+
+test('guests read only public events and write nothing', async () => {
+  await seedClubs();
+  await seedEvent('yayin');
+  await seedEvent('taslak', { status: 'draft' });
+  const guest = env.unauthenticatedContext().firestore();
+  const open = query(collection(guest, 'events'),
+    where('status', 'in', ['published', 'cancelled', 'completed']));
+  assert.equal((await assertSucceeds(getDocs(open))).size, 1);
+  await assertFails(getDoc(doc(guest, 'events/taslak')));
+  await assertFails(getDocs(collection(guest, 'events')));
+  await assertFails(setDoc(doc(guest, 'events/x'), eventData()));
+  await assertFails(setDoc(doc(guest, 'registrations/yayin_x'), { a: 1 }));
+  for (const path of ['users/ayse', 'memberships/yazilim_ayse', 'tasks/t1']) {
+    await assertFails(getDoc(doc(guest, path)));
+  }
 });

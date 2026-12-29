@@ -63,7 +63,7 @@ void main() {
     await _tap(tester, find.text('Çıkış yap'));
     await _tap(tester, find.text('Evet, çıkış yap'));
     expect(auth.calls, contains('signOut'));
-    expect(find.text('Hesabın yok mu? Kayıt ol'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'Giriş yap'), findsOneWidget);
   });
 
   testWidgets('favorites of one account are not shown to the next one', (

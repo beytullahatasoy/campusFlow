@@ -8,7 +8,7 @@ import '../services/favorite_service.dart';
 // kendini yeniden çizer. Servis verilirse liste Firestore'dan gelir ve kalıcıdır;
 // verilmezse (testler) yalnızca bellekte tutulur.
 class Favorites extends ValueNotifier<Set<String>> {
-  Favorites({FavoriteService? service, String uid = ''})
+  Favorites({FavoriteService? service, String uid = '', this.requireSignIn})
     : _service = service,
       _uid = uid,
       super(const {}) {
@@ -20,6 +20,8 @@ class Favorites extends ValueNotifier<Set<String>> {
         );
   }
 
+  // Verilirse (misafir) favori eklenmez, giriş istenir.
+  final void Function()? requireSignIn;
   final FavoriteService? _service;
   final String _uid;
   StreamSubscription<Set<String>>? _subscription;
@@ -27,6 +29,10 @@ class Favorites extends ValueNotifier<Set<String>> {
   bool contains(String eventId) => value.contains(eventId);
 
   Future<void> toggle(String eventId) {
+    if (requireSignIn case final ask?) {
+      ask();
+      return Future.value();
+    }
     final saved = value.contains(eventId);
     final service = _service;
     if (service != null) {

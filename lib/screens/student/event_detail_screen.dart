@@ -6,6 +6,7 @@ import '../../models/user_profile.dart';
 import '../../services/event_service.dart';
 import '../../services/registration_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_button.dart';
 import '../../utils/campus_date.dart';
 import '../../utils/campus_format.dart';
 import '../../widgets/app_card.dart';
@@ -23,6 +24,7 @@ class EventDetailScreen extends StatelessWidget {
     this.profile,
     this.registrationService,
     this.eventService,
+    this.onSignIn,
     super.key,
   });
 
@@ -31,6 +33,8 @@ class EventDetailScreen extends StatelessWidget {
   final Favorites favorites;
   final ValueNotifier<DateTime> now;
   final UserProfile? profile;
+  // Misafirde "Kayıt ol" düğmesi giriş ister.
+  final VoidCallback? onSignIn;
   final RegistrationService? registrationService;
   // Verilirse etkinlik canlı izlenir: iptal veya saat değişikliği hemen görünür.
   final EventService? eventService;
@@ -173,6 +177,28 @@ class _EventDetail extends StatelessWidget {
                             event.description,
                             style: theme.textTheme.bodyLarge,
                           ),
+                          if (screen.onSignIn case final signIn?)
+                            ValueListenableBuilder<DateTime>(
+                              valueListenable: now,
+                              builder: (context, time, _) => Padding(
+                                padding: const EdgeInsets.only(top: 24),
+                                child: SizedBox(
+                                  width: double.infinity,
+                                  child: event.acceptsParticipation(time)
+                                      ? AppButton(
+                                          label: 'Kayıt ol',
+                                          onPressed: signIn,
+                                        )
+                                      : const Text(
+                                          'Bu etkinlik için katılım '
+                                          'alınmıyor.',
+                                          style: TextStyle(
+                                            color: AppTheme.muted,
+                                          ),
+                                        ),
+                                ),
+                              ),
+                            ),
                           if ((screen.registrationService, screen.profile)
                               case (final service?, final profile?))
                             Padding(

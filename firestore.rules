@@ -90,7 +90,8 @@ service cloud.firestore {
     }
 
     match /clubs/{clubId} {
-      allow get, list: if isVerified();
+      // Misafirler de toplulukları görebilir.
+      allow get, list: if true;
 
       // Topluluk ve yönetici atamaları yetkili Firebase Console işlemleridir.
       allow update: if isClubAdmin(clubId)
@@ -196,8 +197,9 @@ service cloud.firestore {
 
     match /events/{eventId} {
       // Taslağı yalnızca yetkili yönetici görür.
-      allow get, list: if (isVerified()
-          && resource.data.status in ['published', 'cancelled', 'completed'])
+      // Yayımlanan kayıtlar herkese açıktır; yazma işlemleri giriş ister.
+      allow get, list: if resource.data.status
+          in ['published', 'cancelled', 'completed']
         || isClubAdmin(resource.data.clubId);
       allow create: if isClubAdmin(request.resource.data.clubId)
         && isValidEvent()

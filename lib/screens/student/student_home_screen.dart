@@ -22,7 +22,7 @@ class StudentHomeScreen extends StatefulWidget {
     required this.onClub,
     required this.onBrowseEvents,
     required this.onBrowseClubs,
-    required this.onOpenProfile,
+    this.onOpenProfile,
     this.photoUrl,
     this.clubsLoading = false,
     this.clubsError,
@@ -42,7 +42,8 @@ class StudentHomeScreen extends StatefulWidget {
   // Etkinlikler sekmesini isteğe bağlı kategori veya aramayla açar.
   final void Function({String? category, String query}) onBrowseEvents;
   final VoidCallback onBrowseClubs;
-  final VoidCallback onOpenProfile;
+  // null: misafir; profil düğmesi gösterilmez.
+  final VoidCallback? onOpenProfile;
   final String? photoUrl;
   final bool clubsLoading;
   final Object? clubsError;
@@ -106,7 +107,7 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Merhaba, $firstName',
+                      firstName.isEmpty ? 'Merhaba' : 'Merhaba, $firstName',
                       style: Theme.of(context).textTheme.headlineSmall
                           ?.copyWith(
                             color: AppTheme.navy,
@@ -121,15 +122,16 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                 ),
               ),
               const SizedBox(width: 12),
-              IconButton(
-                tooltip: 'Profilim',
-                onPressed: widget.onOpenProfile,
-                icon: UserAvatar(
-                  name: data.profile.displayName,
-                  photoUrl: widget.photoUrl,
-                  radius: 22,
+              if (widget.onOpenProfile != null)
+                IconButton(
+                  tooltip: 'Profilim',
+                  onPressed: widget.onOpenProfile,
+                  icon: UserAvatar(
+                    name: data.profile.displayName,
+                    photoUrl: widget.photoUrl,
+                    radius: 22,
+                  ),
                 ),
-              ),
             ],
           ),
           const SizedBox(height: 16),
