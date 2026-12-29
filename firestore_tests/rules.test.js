@@ -13,6 +13,8 @@ import {
   doc,
   getDoc,
   getDocs,
+  increment,
+  runTransaction,
   query,
   serverTimestamp,
   setDoc,
@@ -273,7 +275,7 @@ const eventData = (changes = {}) => ({
   clubId: 'yazilim', title: 'Flutter Atölyesi', description: 'İlk uygulama',
   category: 'technology', startsAt: hours(24), endsAt: hours(26),
   type: 'physical', venue: 'Lab 1', outdoor: false, speaker: null,
-  imageUrl: null, status: 'draft', createdAt: serverTimestamp(), ...changes,
+  imageUrl: null, status: 'draft', draftTaskCount: 0, createdAt: serverTimestamp(), ...changes,
 });
 
 // Kuralları atlayarak hazır bir etkinlik ekler.
@@ -379,6 +381,32 @@ const task = (changes = {}) => ({
   assignedTo: 'ayse', dueAt: hours(12), status: 'todo', ...changes,
 });
 const taskDoc = (uid, id = 't1') => doc(as(uid), 'tasks', id);
+
+test('draft deletion requires a verified empty task count', async () => {
+  await seedClubs();
+  const db = as('yoneticiA');
+  const event = doc(db, 'events/e1');
+  const first = doc(db, 'tasks/t1');
+  const data = task({ assignedTo: null });
+  const change = { draftTaskCount: 1, lastTaskId: 't1' };
+  await assertFails(setDoc(event, eventData(change)));
+  await assertSucceeds(setDoc(event, eventData()));
+  await assertFails(setDoc(first, data));
+  await assertFails(writeBatch(db).set(first, data).delete(event).commit());
+  await assertFails(updateDoc(event, change));
+  await assertFails(writeBatch(db).set(first, data).set(doc(db, 'tasks/t2'), data)
+    .update(event, change).commit());
+  await assertSucceeds(writeBatch(db).set(first, data).update(event, change).commit());
+  await assertFails(deleteDoc(event));
+  await assertFails(updateDoc(event, { draftTaskCount: 0 }));
+  await assertFails(deleteDoc(first));
+  await assertFails(writeBatch(db).delete(first).delete(event).commit());
+  await assertFails(writeBatch(db).delete(first)
+    .update(event, { draftTaskCount: 0, lastTaskId: 'other' }).commit());
+  await assertSucceeds(writeBatch(db).delete(first)
+    .update(event, { draftTaskCount: 0 }).commit());
+  await assertSucceeds(deleteDoc(event));
+});
 
 test('managers assign tasks only to approved members of their own events', async () => {
   await seedClubs();
@@ -662,4 +690,47 @@ test('guests read only public events and write nothing', async () => {
   for (const path of ['users/ayse', 'memberships/yazilim_ayse', 'tasks/t1']) {
     await assertFails(getDoc(doc(guest, path)));
   }
+});
+
+test('membership, draft task, publication, registration and cancellation', async () => {
+  await seedClubs();
+  await createOwn();
+  const manager = as('yoneticiA');
+  const student = as('ayse');
+  const event = doc(manager, 'events/e1');
+  const work = doc(manager, 'tasks/t1');
+  const booking = doc(student, 'registrations/e1_ayse');
+  await setDoc(application('ayse'), membership());
+  await updateDoc(application('yoneticiA'), { status: 'approved' });
+  await setDoc(event, eventData());
+  await updateDoc(event, { title: 'Yeni etkinlik', updatedAt: serverTimestamp() });
+  await runTransaction(manager, async tx => {
+    assert.equal((await tx.get(event)).data().status, 'draft');
+    tx.update(event, { draftTaskCount: increment(1), lastTaskId: work.id });
+    tx.set(work, task({ assignedAt: serverTimestamp() }));
+  });
+  await updateDoc(taskDoc('ayse'), { status: 'inProgress' });
+  await updateDoc(taskDoc('ayse'), { status: 'done' });
+  await assertFails(deleteDoc(event));
+  await updateDoc(event, { status: 'published', publishedAt: serverTimestamp() });
+  await setDoc(doc(student, 'users/ayse/favorites/e1'),
+    { eventId: 'e1', savedAt: serverTimestamp() });
+  await setDoc(doc(student, 'users/ayse/follows/yazilim'),
+    { clubId: 'yazilim', followedAt: serverTimestamp() });
+  await setDoc(booking, registration());
+  await deleteDoc(booking);
+  await setDoc(booking, registration());
+  await updateDoc(event, { status: 'cancelled', updatedAt: serverTimestamp() });
+  await assertFails(deleteDoc(booking));
+  assert.equal((await getDoc(booking)).data().attendance, 'unmarked');
+});
+
+test('legacy draft without a count cannot be deleted or reset by a client', async () => {
+  await seedClubs();
+  const legacy = eventData();
+  delete legacy.draftTaskCount;
+  await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), 'events/e1'), legacy));
+  const ref = eventDoc('yoneticiA');
+  await assertFails(deleteDoc(ref));
+  await assertFails(updateDoc(ref, { draftTaskCount: 0 }));
 });
