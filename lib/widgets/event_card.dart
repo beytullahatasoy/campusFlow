@@ -6,7 +6,6 @@ import '../theme/app_theme.dart';
 import '../utils/campus_date.dart';
 import '../utils/campus_format.dart';
 import 'app_card.dart';
-import 'club_card.dart';
 import 'event_artwork.dart';
 import 'event_status_label.dart';
 import 'favorite_button.dart';
@@ -74,7 +73,10 @@ class EventCard extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ClubMark(category: event.category),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(AppTheme.controlRadius),
+                child: EventArtwork(event.category, width: 72, height: 84),
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -98,11 +100,26 @@ class EventCard extends StatelessWidget {
 
     return AppCard(
       onTap: onTap,
-      action: favorite,
+      // Koyu görselin üstünde kalp beyaz daireyle seçilir.
+      action: Padding(
+        padding: const EdgeInsets.all(8),
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            color: AppTheme.white,
+            shape: BoxShape.circle,
+          ),
+          child: favorite,
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          EventArtwork(event.category),
+          Stack(
+            children: [
+              EventArtwork(event.category, height: 150),
+              Positioned(left: 12, top: 12, child: _DateBadge(day)),
+            ],
+          ),
           Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -123,6 +140,48 @@ class EventCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+// Fotoğrafın üstünde gün ve ay.
+class _DateBadge extends StatelessWidget {
+  const _DateBadge(this.day);
+
+  final DateTime day;
+
+  @override
+  Widget build(BuildContext context) {
+    // Tarih kartta yazıyla da var; ekran okuyucu iki kez okumasın.
+    return ExcludeSemantics(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: AppTheme.white,
+          borderRadius: BorderRadius.circular(AppTheme.controlRadius),
+        ),
+        child: Column(
+          children: [
+            Text(
+              '${day.day}',
+              style: const TextStyle(
+                color: AppTheme.navy,
+                fontSize: 20,
+                height: 1.1,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            Text(
+              shortMonths[day.month - 1],
+              style: const TextStyle(
+                color: AppTheme.red,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

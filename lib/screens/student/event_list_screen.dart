@@ -7,6 +7,7 @@ import '../../theme/app_theme.dart';
 import '../../utils/campus_date.dart';
 import '../../utils/turkish_search.dart';
 import '../../widgets/category_filter.dart';
+import '../../widgets/club_load_state.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/event_card.dart';
 import '../../widgets/search_field.dart';
@@ -21,6 +22,9 @@ class EventListScreen extends StatefulWidget {
     required this.shortcutRevision,
     required this.favorites,
     this.queryShortcut = '',
+    this.loading = false,
+    this.error,
+    this.onRetry,
     super.key,
   });
 
@@ -31,6 +35,9 @@ class EventListScreen extends StatefulWidget {
   final int shortcutRevision;
   final String queryShortcut;
   final Favorites favorites;
+  final bool loading;
+  final Object? error;
+  final VoidCallback? onRetry;
 
   @override
   State<EventListScreen> createState() => _EventListScreenState();
@@ -134,7 +141,9 @@ class _EventListScreenState extends State<EventListScreen> {
             ],
           ),
           const SizedBox(height: 20),
-          if (events.isEmpty)
+          if (widget.loading || widget.error != null)
+            ClubLoadState(error: widget.error, onRetry: widget.onRetry)
+          else if (events.isEmpty)
             const EmptyState(message: 'Filtrelerine uygun etkinlik bulunamadı.')
           else ...[
             Text(

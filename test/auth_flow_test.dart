@@ -21,6 +21,13 @@ Future<void> _pump(
         profileService: profiles ?? FakeProfileService(),
         clubService: FakeClubService(),
         membershipService: FakeMembershipService(),
+        eventService: FakeEventService(),
+        favoriteService: FakeFavoriteService(),
+        taskService: FakeTaskService(),
+        registrationService: FakeRegistrationService(),
+        reportService: FakeReportService(),
+        requestService: FakeClubRequestService(),
+        followService: FakeFollowService(),
         useAuthEmulator: useAuthEmulator,
         clock: () => DateTime.utc(2027, 3, 11, 12),
       ),
@@ -38,6 +45,11 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 }
 
 Finder _button(String label) => find.widgetWithText(FilledButton, label);
+
+// Çıkış yapmış kullanıcı ana sayfayı görür; giriş ekranı üstteki düğmeyle açılır.
+final _guestSignIn = find.widgetWithText(TextButton, 'Giriş yap');
+
+Future<void> _openLogin(WidgetTester tester) => _tap(tester, _guestSignIn);
 
 class _SignedOutFirebaseAuth implements FirebaseAuth {
   @override
@@ -64,11 +76,13 @@ void main() {
     },
   );
 
-  testWidgets('signed out user sees login and invalid input is rejected', (
+  testWidgets('signed out user opens login and invalid input is rejected', (
     tester,
   ) async {
     final auth = FakeAuthService();
     await _pump(tester, auth);
+    expect(find.byType(NavigationBar), findsOneWidget);
+    await _openLogin(tester);
 
     expect(find.text('Hesabın yok mu? Kayıt ol'), findsOneWidget);
     await tester.enterText(_field('E-posta'), 'yanlis-adres');
@@ -83,6 +97,7 @@ void main() {
     for (final code in ['wrong-password', 'user-not-found']) {
       final auth = FakeAuthService()..error = authError(code);
       await _pump(tester, auth);
+      await _openLogin(tester);
       await tester.enterText(_field('E-posta'), 'ayse@example.org');
       await tester.enterText(_field('Şifre'), 'yanlis-sifre');
       await _tap(tester, _button('Giriş yap'));
@@ -93,6 +108,7 @@ void main() {
 
   testWidgets('password can be shown and hidden', (tester) async {
     await _pump(tester, FakeAuthService());
+    await _openLogin(tester);
     bool hidden() => tester
         .widget<EditableText>(
           find.descendant(
@@ -112,6 +128,7 @@ void main() {
   ) async {
     final auth = FakeAuthService();
     await _pump(tester, auth);
+    await _openLogin(tester);
     await _tap(tester, find.text('Hesabın yok mu? Kayıt ol'));
 
     await tester.enterText(_field('Ad soyad'), 'Ayşe Yılmaz');
@@ -267,6 +284,13 @@ void main() {
           profileService: profiles,
           clubService: FakeClubService(),
           membershipService: FakeMembershipService(),
+          eventService: FakeEventService(),
+          favoriteService: FakeFavoriteService(),
+          taskService: FakeTaskService(),
+          registrationService: FakeRegistrationService(),
+          reportService: FakeReportService(),
+          requestService: FakeClubRequestService(),
+          followService: FakeFollowService(),
         ),
       ),
     );
@@ -295,7 +319,7 @@ void main() {
 
     // Gerçek kullanıcıya örnek katılım veya üyelik gösterilmez.
     await _tap(tester, find.text('Katılımlarım'));
-    expect(find.text('Etkinlik kaydı henüz açılmadı.'), findsOneWidget);
+    expect(find.text('Henüz bir etkinliğe kayıt olmadın.'), findsOneWidget);
     await _tap(tester, find.byType(BackButton));
 
     await _tap(tester, find.text('Profili düzenle'));
@@ -316,7 +340,7 @@ void main() {
     auth.setUser(null);
     await tester.pumpAndSettle();
 
-    expect(find.text('Hesabın yok mu? Kayıt ol'), findsOneWidget);
+    expect(_guestSignIn, findsOneWidget);
     expect(find.byType(BackButton), findsNothing);
     final navigator = tester.state<NavigatorState>(find.byType(Navigator));
     expect(navigator.canPop(), isFalse);
@@ -327,6 +351,7 @@ void main() {
   ) async {
     final auth = FakeAuthService()..googleResult = false;
     await _pump(tester, auth);
+    await _openLogin(tester);
     await _tap(tester, find.text('Google ile giriş yap'));
     expect(find.text('Google ile giriş iptal edildi.'), findsOneWidget);
 
@@ -340,6 +365,7 @@ void main() {
   ) async {
     final auth = FakeAuthService();
     await _pump(tester, auth);
+    await _openLogin(tester);
     await _tap(tester, find.text('Şifremi unuttum'));
     await tester.enterText(_field('E-posta'), 'ayse@example.org');
     await _tap(tester, _button('Bağlantı gönder'));
@@ -381,6 +407,8 @@ void main() {
     addTearDown(tester.platformDispatcher.clearAllTestValues);
 
     await _pump(tester, FakeAuthService());
+    // Bu boyutta üst çubukta metin yerine simge vardır.
+    await _tap(tester, find.byTooltip('Giriş yap'));
     await _tap(tester, find.text('Hesabın yok mu? Kayıt ol'));
     await tester.ensureVisible(_button('Hesap oluştur'));
     await tester.pumpAndSettle();

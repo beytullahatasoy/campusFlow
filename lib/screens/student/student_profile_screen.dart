@@ -19,10 +19,14 @@ enum StudentCollection {
   registrations(
     'Katılımlarım',
     Icons.event_available_outlined,
-    'Etkinlik kaydı henüz açılmadı',
+    'Kayıtlı etkinliklerin ve yoklama',
   ),
   favorites('Favorilerim', Icons.favorite_border, 'Beğendiğin etkinlikler'),
-  tasks('Görevlerim', Icons.checklist_rounded, 'Görev takibi henüz açılmadı');
+  tasks(
+    'Görevlerim',
+    Icons.checklist_rounded,
+    'Sana atanan hazırlık görevleri',
+  );
 
   const StudentCollection(this.label, this.icon, this.summary);
   final String label;
@@ -38,11 +42,19 @@ class StudentProfileScreen extends StatelessWidget {
     this.onEditProfile,
     this.onOpenSettings,
     this.onSignOut,
+    this.onManageClub,
+    this.onClubRequest,
+    this.onAdmin,
     super.key,
   });
 
   final StudentData data;
   final ValueChanged<StudentCollection> onCollection;
+  // Yönetici olunan topluluklar için panel açar.
+  final ValueChanged<Club>? onManageClub;
+  final VoidCallback? onClubRequest;
+  // Yalnız sistem yöneticisine verilir.
+  final VoidCallback? onAdmin;
   final String? photoUrl;
   final VoidCallback? onEditProfile;
   final VoidCallback? onOpenSettings;
@@ -133,6 +145,41 @@ class StudentProfileScreen extends StatelessWidget {
     final menu = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (onAdmin != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: AppCard(
+              child: ListTile(
+                leading: const Icon(
+                  Icons.admin_panel_settings_outlined,
+                  color: AppTheme.navy,
+                ),
+                title: const Text('Sistem yönetimi'),
+                subtitle: const Text('Başkanlık başvuruları'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: onAdmin,
+              ),
+            ),
+          ),
+        if (onManageClub != null)
+          for (final club in data.clubs.where(
+            (club) => club.adminUids.contains(profile.uid),
+          ))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: AppCard(
+                child: ListTile(
+                  leading: const Icon(
+                    Icons.dashboard_outlined,
+                    color: AppTheme.navy,
+                  ),
+                  title: const Text('Yönetim paneli'),
+                  subtitle: Text(club.name),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => onManageClub!(club),
+                ),
+              ),
+            ),
         AppCard(
           child: Column(
             children: [
@@ -143,6 +190,17 @@ class StudentProfileScreen extends StatelessWidget {
                   subtitle: Text(collection.summary),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => onCollection(collection),
+                ),
+              if (onClubRequest != null)
+                ListTile(
+                  leading: const Icon(
+                    Icons.badge_outlined,
+                    color: AppTheme.navy,
+                  ),
+                  title: const Text('Başkanlık başvurusu'),
+                  subtitle: const Text('Topluluk yönetmek için'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: onClubRequest,
                 ),
               if (onOpenSettings != null) ...[
                 const Divider(height: 1, color: AppTheme.border),
@@ -236,7 +294,7 @@ class ProfileCollectionScreen extends StatelessWidget {
             builder: (context, ids, _) => _events(
               ids,
               'Etkinliklerdeki kalp simgesine dokunarak favorilerine '
-              'ekleyebilirsin. Favoriler şimdilik uygulama kapanınca silinir.',
+              'ekleyebilirsin.',
             ),
           ),
           StudentCollection.tasks => const EmptyState(

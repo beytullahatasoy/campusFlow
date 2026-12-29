@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/favorites.dart';
 import '../theme/app_theme.dart';
+import '../utils/error_messages.dart';
 
 class FavoriteButton extends StatelessWidget {
   const FavoriteButton({
@@ -21,7 +22,16 @@ class FavoriteButton extends StatelessWidget {
         final saved = ids.contains(eventId);
         return IconButton(
           tooltip: saved ? 'Favorilerden çıkar' : 'Favorilere ekle',
-          onPressed: () => favorites.toggle(eventId),
+          onPressed: () async {
+            final messenger = ScaffoldMessenger.of(context);
+            try {
+              await favorites.toggle(eventId);
+            } catch (error) {
+              messenger.showSnackBar(
+                SnackBar(content: Text(errorMessage(error))),
+              );
+            }
+          },
           icon: Icon(
             saved ? Icons.favorite : Icons.favorite_border,
             color: saved ? AppTheme.red : AppTheme.muted,

@@ -22,3 +22,14 @@ String initials(String name) {
       .map((part) => part.substring(0, 1).replaceAll('i', 'İ').toUpperCase())
       .join();
 }
+
+// "11.03.2027 14:00" biçiminde kampüs saati.
+String campusDateTime(DateTime instant) {
+  final time = campusTime(instant);
+  String two(int value) => value.toString().padLeft(2, '0');
+  return '${two(time.day)}.${two(time.month)}.${time.year} '
+      '${campusClock(instant)}';
+}
+
+// "11.03.2027" biçiminde kampüs tarihi.
+String campusDate(DateTime instant) => campusDateTime(instant).split(' ').first;

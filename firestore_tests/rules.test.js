@@ -7,6 +7,7 @@ import {
   initializeTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import {
+  arrayRemove,
   collection,
   deleteDoc,
   doc,
@@ -18,6 +19,7 @@ import {
   Timestamp,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -137,17 +139,9 @@ test('a hand made document without createdAt can be completed once', async () =>
   await assertSucceeds(createOwn());
 });
 
-test('other collections stay closed, even for verified users', async () => {
-  for (const path of [
-    'events/e1',
-    'registrations/e1_ayse',
-    'users/ayse/favorites/e1',
-    'tasks/t1',
-    'reports/e1',
-  ]) {
-    await assertFails(getDoc(doc(as('ayse'), path)));
-    await assertFails(setDoc(doc(as('ayse'), path), { a: 1 }));
-  }
+test('unknown collections stay closed, even for verified users', async () => {
+  await assertFails(getDoc(doc(as('ayse'), 'payments/p1')));
+  await assertFails(setDoc(doc(as('ayse'), 'payments/p1'), { a: 1 }));
 });
 
 async function seedClubs() {
@@ -180,8 +174,9 @@ test('verified users browse clubs, while only the assigned manager edits profile
   await seedClubs();
   const own = doc(as('yoneticiA'), 'clubs/yazilim');
   await assertSucceeds(getDocs(collection(as('ayse'), 'clubs')));
-  await assertFails(getDocs(collection(env.unauthenticatedContext().firestore(), 'clubs')));
-  await assertFails(getDoc(doc(as('ayse', { email_verified: false }), 'clubs/yazilim')));
+  const guest = env.unauthenticatedContext().firestore();
+  await assertSucceeds(getDocs(collection(guest, 'clubs')));
+  await assertFails(updateDoc(doc(guest, 'clubs/yazilim'), { contact: 'x' }));
   await assertSucceeds(updateDoc(own, {
     description: 'Yeni açıklama', contact: 'yeni@example.org',
   }));
@@ -268,4 +263,403 @@ test('the assigned manager can reject, approve and remove; the owner can reapply
   assert.equal(current.status, 'pending');
   assert.ok(current.createdAt.isEqual(original.createdAt));
   assert.equal(current.displayName, original.displayName);
+});
+
+// ---- S3: etkinlikler ve favoriler ----
+
+const hours = (n) => Timestamp.fromMillis(Date.now() + n * 3600 * 1000);
+
+const eventData = (changes = {}) => ({
+  clubId: 'yazilim', title: 'Flutter Atölyesi', description: 'İlk uygulama',
+  category: 'technology', startsAt: hours(24), endsAt: hours(26),
+  type: 'physical', venue: 'Lab 1', outdoor: false, speaker: null,
+  imageUrl: null, status: 'draft', createdAt: serverTimestamp(), ...changes,
+});
+
+// Kuralları atlayarak hazır bir etkinlik ekler.
+const seedEvent = (id, changes = {}) =>
+  env.withSecurityRulesDisabled((context) => setDoc(
+    doc(context.firestore(), 'events', id),
+    eventData({ status: 'published', createdAt: hours(-48), ...changes }),
+  ));
+
+const eventDoc = (uid, id = 'e1') => doc(as(uid), 'events', id);
+
+test('only the assigned manager creates valid drafts', async () => {
+  await seedClubs();
+  await assertFails(setDoc(eventDoc('ayse'), eventData()));
+  await assertFails(setDoc(eventDoc('yoneticiB'), eventData()));
+  for (const bad of [
+    { status: 'published' },
+    { title: 'ab' },
+    { endsAt: hours(23) },
+    { category: 'muzik' },
+    { type: 'online', venue: 'Lab 1' },
+    { imageUrl: 'http://example.org/a.png' },
+    { createdAt: hours(-1) },
+    { kontenjan: 5 },
+  ]) {
+    await assertFails(setDoc(eventDoc('yoneticiA'), eventData(bad)));
+  }
+  await assertSucceeds(setDoc(eventDoc('yoneticiA'), eventData()));
+  await assertSucceeds(setDoc(eventDoc('yoneticiA', 'e2'),
+    eventData({ type: 'online', venue: 'https://example.org/oda' })));
+});
+
+test('drafts are hidden; public queries must filter by status', async () => {
+  await seedClubs();
+  await seedEvent('taslak', { status: 'draft' });
+  await seedEvent('yayin');
+  await assertFails(getDoc(eventDoc('ayse', 'taslak')));
+  await assertFails(getDoc(eventDoc('yoneticiB', 'taslak')));
+  await assertSucceeds(getDoc(eventDoc('yoneticiA', 'taslak')));
+  await assertSucceeds(getDoc(eventDoc('ayse', 'yayin')));
+  const events = (uid) => collection(as(uid), 'events');
+  const publicQuery = query(events('ayse'),
+    where('status', 'in', ['published', 'cancelled', 'completed']));
+  assert.equal((await assertSucceeds(getDocs(publicQuery))).size, 1);
+  await assertFails(getDocs(events('ayse')));
+  const own = query(events('yoneticiA'), where('clubId', '==', 'yazilim'));
+  assert.equal((await assertSucceeds(getDocs(own))).size, 2);
+  await assertFails(getDocs(
+    query(events('yoneticiB'), where('clubId', '==', 'yazilim'))));
+});
+
+test('status moves only along the allowed lifecycle', async () => {
+  await seedClubs();
+  await seedEvent('e1', { status: 'draft' });
+  const own = eventDoc('yoneticiA');
+  await assertFails(updateDoc(own, { status: 'completed' }));
+  await assertFails(updateDoc(own, { status: 'cancelled' }));
+  await assertFails(updateDoc(own, { clubId: 'fotograf' }));
+  await assertSucceeds(updateDoc(own, { title: 'Yeni başlık' }));
+  await assertFails(updateDoc(eventDoc('yoneticiB'), { status: 'published' }));
+  await assertSucceeds(updateDoc(own, { status: 'published' }));
+  await assertFails(updateDoc(own, { status: 'draft' }));
+  // Bitmemiş etkinlik tamamlanamaz.
+  await assertFails(updateDoc(own, { status: 'completed' }));
+  await assertSucceeds(updateDoc(own, { venue: 'Lab 2' }));
+  await assertFails(updateDoc(own, { endsAt: hours(1) }));
+  await assertFails(deleteDoc(own));
+  await assertSucceeds(updateDoc(own, { status: 'cancelled' }));
+  await assertFails(updateDoc(own, { status: 'published' }));
+  await assertFails(updateDoc(own, { title: 'Arşiv değişmez' }));
+
+  await seedEvent('e2', { startsAt: hours(-3), endsAt: hours(-1) });
+  await assertSucceeds(updateDoc(eventDoc('yoneticiA', 'e2'), { status: 'completed' }));
+  await seedEvent('e3', { status: 'draft', startsAt: hours(-3), endsAt: hours(-1) });
+  await assertFails(updateDoc(eventDoc('yoneticiA', 'e3'), { status: 'published' }));
+  await assertFails(deleteDoc(eventDoc('yoneticiB', 'e3')));
+  await assertSucceeds(deleteDoc(eventDoc('yoneticiA', 'e3')));
+});
+
+test('favorites belong only to their owner', async () => {
+  const own = doc(as('ayse'), 'users/ayse/favorites/e1');
+  const data = { eventId: 'e1', savedAt: serverTimestamp() };
+  await assertSucceeds(setDoc(own, data));
+  await assertSucceeds(getDocs(collection(as('ayse'), 'users/ayse/favorites')));
+  await assertFails(getDocs(collection(as('mehmet'), 'users/ayse/favorites')));
+  await assertFails(setDoc(doc(as('mehmet'), 'users/ayse/favorites/e2'),
+    { eventId: 'e2', savedAt: serverTimestamp() }));
+  await assertFails(setDoc(doc(as('ayse'), 'users/ayse/favorites/e2'), data));
+  await assertFails(setDoc(own, { ...data, not: 'x' }));
+  await assertSucceeds(deleteDoc(own));
+});
+
+// ---- S4: görevler ----
+
+const seedMember = (uid, status = 'approved', clubId = 'yazilim') =>
+  env.withSecurityRulesDisabled((context) => setDoc(
+    doc(context.firestore(), 'memberships', `${clubId}_${uid}`),
+    membership({ clubId, userId: uid, status }),
+  ));
+
+const task = (changes = {}) => ({
+  eventId: 'e1', clubId: 'yazilim', title: 'Afiş hazırla', description: '',
+  assignedTo: 'ayse', dueAt: hours(12), status: 'todo', ...changes,
+});
+const taskDoc = (uid, id = 't1') => doc(as(uid), 'tasks', id);
+
+test('managers assign tasks only to approved members of their own events', async () => {
+  await seedClubs();
+  await seedEvent('e1');
+  await seedMember('ayse');
+  await seedMember('mehmet', 'pending');
+  await assertFails(setDoc(taskDoc('ayse'), task()));
+  await assertFails(setDoc(taskDoc('yoneticiB'), task()));
+  await assertFails(setDoc(taskDoc('yoneticiA'), task({ assignedTo: 'mehmet' })));
+  await assertFails(setDoc(taskDoc('yoneticiA'), task({ assignedTo: 'yabanci' })));
+  await assertFails(setDoc(taskDoc('yoneticiA'), task({ eventId: 'yok' })));
+  await assertFails(setDoc(taskDoc('yoneticiB'), task({ clubId: 'fotograf' })));
+  await assertFails(setDoc(taskDoc('yoneticiA'), task({ status: 'bitti' })));
+  await assertSucceeds(setDoc(taskDoc('yoneticiA'), task()));
+  await assertSucceeds(setDoc(taskDoc('yoneticiA', 't2'), task({ assignedTo: null })));
+  await assertFails(updateDoc(taskDoc('yoneticiA'), { assignedTo: 'mehmet' }));
+  await assertFails(updateDoc(taskDoc('yoneticiA'), { eventId: 'e2' }));
+  await assertSucceeds(updateDoc(taskDoc('yoneticiA'), { title: 'Yeni afiş' }));
+  await assertFails(deleteDoc(taskDoc('ayse')));
+  await assertSucceeds(deleteDoc(taskDoc('yoneticiA', 't2')));
+});
+
+test('an assignee changes only the status and loses access with membership', async () => {
+  await seedClubs();
+  await seedEvent('e1');
+  await seedMember('ayse');
+  await seedMember('mehmet');
+  await assertSucceeds(setDoc(taskDoc('yoneticiA'), task()));
+  const mine = (uid) => query(collection(as(uid), 'tasks'),
+    where('clubId', '==', 'yazilim'), where('assignedTo', '==', uid));
+  assert.equal((await assertSucceeds(getDocs(mine('ayse')))).size, 1);
+  await assertFails(getDoc(taskDoc('mehmet')));
+  await assertFails(updateDoc(taskDoc('mehmet'), { status: 'done' }));
+  await assertFails(updateDoc(taskDoc('ayse'), { title: 'Değişti' }));
+  await assertFails(updateDoc(taskDoc('ayse'), { status: 'bitti' }));
+  await assertSucceeds(updateDoc(taskDoc('ayse'), { status: 'done' }));
+  await seedMember('ayse', 'removed');
+  await assertFails(getDoc(taskDoc('ayse')));
+  await assertFails(getDocs(mine('ayse')));
+  await assertFails(updateDoc(taskDoc('ayse'), { status: 'todo' }));
+  // Üyelik bitse de yönetici görevi güncelleyebilir.
+  await assertSucceeds(updateDoc(taskDoc('yoneticiA'), { status: 'todo' }));
+});
+
+// ---- S5: kayıt ve yoklama ----
+
+const registration = (changes = {}) => ({
+  eventId: 'e1', clubId: 'yazilim', userId: 'ayse', displayName: 'Ayşe Yılmaz',
+  attendance: 'unmarked', createdAt: serverTimestamp(), ...changes,
+});
+const registrationDoc = (uid, id = 'e1_ayse') => doc(as(uid), 'registrations', id);
+
+test('students register only for themselves, once, before the event starts', async () => {
+  await seedClubs();
+  await createOwn();
+  await seedEvent('e1');
+  await seedEvent('basladi', { startsAt: hours(-1), endsAt: hours(1) });
+  await seedEvent('iptal', { status: 'cancelled' });
+  await seedEvent('taslak', { status: 'draft' });
+  const own = registrationDoc('ayse');
+  await assertFails(setDoc(own, registration({ attendance: 'present' })));
+  await assertFails(setDoc(own, registration({ clubId: 'fotograf' })));
+  await assertFails(setDoc(own, registration({ displayName: 'Başka ad' })));
+  await assertFails(setDoc(registrationDoc('ayse', 'yanlis'), registration()));
+  await assertFails(setDoc(registrationDoc('mehmet'), registration()));
+  for (const eventId of ['basladi', 'iptal', 'taslak', 'yok']) {
+    await assertFails(setDoc(registrationDoc('ayse', `${eventId}_ayse`),
+      registration({ eventId })));
+  }
+  await assertSucceeds(setDoc(own, registration()));
+  await assertFails(setDoc(own, registration()));
+  await assertFails(updateDoc(own, { attendance: 'present' }));
+  await assertFails(deleteDoc(registrationDoc('mehmet')));
+  await assertSucceeds(deleteDoc(own));
+  await assertSucceeds(setDoc(own, registration()));
+});
+
+test('only the assigned manager marks attendance while the event runs', async () => {
+  await seedClubs();
+  await createOwn();
+  await seedEvent('e1');
+  await assertSucceeds(setDoc(registrationDoc('ayse'), registration()));
+  const admin = registrationDoc('yoneticiA');
+  // Başlamadan yoklama alınamaz.
+  await assertFails(updateDoc(admin, { attendance: 'present' }));
+  await seedEvent('e1', { startsAt: hours(-1), endsAt: hours(1) });
+  await assertFails(updateDoc(registrationDoc('yoneticiB'), { attendance: 'present' }));
+  await assertFails(updateDoc(registrationDoc('ayse'), { attendance: 'present' }));
+  await assertFails(updateDoc(admin, { attendance: 'geç' }));
+  await assertFails(updateDoc(admin, { displayName: 'x', attendance: 'present' }));
+  await assertSucceeds(updateDoc(admin, { attendance: 'present' }));
+  await assertSucceeds(updateDoc(admin, { attendance: 'absent' }));
+  // Başladıktan sonra öğrenci kaydını silemez.
+  await assertFails(deleteDoc(registrationDoc('ayse')));
+  const byEvent = (uid) => query(collection(as(uid), 'registrations'),
+    where('clubId', '==', 'yazilim'), where('eventId', '==', 'e1'));
+  assert.equal((await assertSucceeds(getDocs(byEvent('yoneticiA')))).size, 1);
+  await assertFails(getDocs(byEvent('yoneticiB')));
+  await assertFails(getDocs(byEvent('mehmet')));
+  await seedEvent('e1', { status: 'completed', startsAt: hours(-3), endsAt: hours(-1) });
+  await assertFails(updateDoc(admin, { attendance: 'present' }));
+});
+
+// ---- S6: rapor ve takvim planları ----
+
+const report = (changes = {}) => ({
+  eventId: 'e1', clubId: 'yazilim', purpose: 'Amaç', activities: 'Çalışma',
+  outcomes: 'Çıktı', evaluation: 'İyi', updatedAt: serverTimestamp(), ...changes,
+});
+const reportDoc = (uid, id = 'e1') => doc(as(uid), 'reports', id);
+
+test('only the assigned manager reports a completed event', async () => {
+  await seedClubs();
+  await seedEvent('e1');
+  await assertFails(setDoc(reportDoc('yoneticiA'), report()));
+  await seedEvent('e1', { status: 'completed', startsAt: hours(-3), endsAt: hours(-1) });
+  // Rapor yokken yönetici boş belgeyi okuyabilir.
+  await assertSucceeds(getDoc(reportDoc('yoneticiA')));
+  await assertFails(getDoc(reportDoc('ayse')));
+  await assertFails(setDoc(reportDoc('ayse'), report()));
+  await assertFails(setDoc(reportDoc('yoneticiB'), report()));
+  await assertFails(setDoc(reportDoc('yoneticiB'), report({ clubId: 'fotograf' })));
+  await assertFails(setDoc(reportDoc('yoneticiA'), report({ purpose: ' ' })));
+  await assertFails(setDoc(reportDoc('yoneticiA'), report({ eventId: 'e2' })));
+  await assertSucceeds(setDoc(reportDoc('yoneticiA'), report()));
+  await assertSucceeds(setDoc(reportDoc('yoneticiA'), report({ outcomes: 'Yeni' })));
+  await assertFails(deleteDoc(reportDoc('yoneticiA')));
+});
+
+test('calendar plans and dashboard queries are limited to managed clubs', async () => {
+  await seedClubs();
+  await seedEvent('e1', { status: 'draft' });
+  const plans = (uid, ids) => query(collection(as(uid), 'events'),
+    where('clubId', 'in', ids));
+  assert.equal((await assertSucceeds(getDocs(plans('yoneticiA', ['yazilim'])))).size, 1);
+  await assertFails(getDocs(plans('yoneticiB', ['yazilim'])));
+  await assertFails(getDocs(plans('yoneticiA', ['yazilim', 'fotograf'])));
+  for (const name of ['tasks', 'registrations', 'memberships']) {
+    const byClub = (uid) => query(collection(as(uid), name),
+      where('clubId', '==', 'yazilim'));
+    await assertSucceeds(getDocs(byClub('yoneticiA')));
+    await assertFails(getDocs(byClub('yoneticiB')));
+  }
+});
+
+// ---- Sistem yöneticisi, başvuru, takip ve bildirim alanları ----
+
+const seedAdmin = () => env.withSecurityRulesDisabled((context) =>
+  setDoc(doc(context.firestore(), 'admins/root'), { note: 'console' }));
+
+const clubRequest = (changes = {}) => ({
+  userId: 'ayse', displayName: 'Ayşe Yılmaz', email, clubId: null,
+  clubName: 'Robotik Topluluğu', category: 'technology',
+  description: 'Robot atölyeleri', contact: 'robot@example.org',
+  advisorName: 'Dr. Danışman', advisorEmail: 'danisman@example.org',
+  status: 'pending', rejectReason: '', createdAt: serverTimestamp(), ...changes,
+});
+const requestDoc = (uid, id = 'ayse') => doc(as(uid), 'clubRequests', id);
+const newClub = (changes = {}) => ({
+  name: 'Robotik Topluluğu', category: 'technology', description: 'Robot',
+  contact: 'robot@example.org', adminUids: ['ayse'], logoUrl: null, ...changes,
+});
+const approval = (clubId) => ({
+  status: 'approved', clubId, rejectReason: '', decidedAt: serverTimestamp(),
+});
+const rejection = () => ({
+  status: 'rejected', rejectReason: 'Doğrulanamadı',
+  decidedAt: serverTimestamp(),
+});
+
+test('nobody can make themselves a system admin', async () => {
+  await seedAdmin();
+  await assertFails(setDoc(doc(as('ayse'), 'admins/ayse'), { a: 1 }));
+  await assertFails(setDoc(doc(as('root'), 'admins/ayse'), { a: 1 }));
+  await assertSucceeds(getDoc(doc(as('ayse'), 'admins/ayse')));
+  await assertFails(getDoc(doc(as('ayse'), 'admins/root')));
+});
+
+test('users request presidency for themselves; only admins decide', async () => {
+  await seedClubs();
+  await seedAdmin();
+  await createOwn();
+  await assertSucceeds(getDoc(requestDoc('ayse')));
+  for (const bad of [
+    { status: 'approved' }, { displayName: 'Başka' }, { email: 'x@y.org' },
+    { clubId: 'yazilim', clubName: 'Uydurma ad' }, { clubId: 'yok' },
+    { advisorEmail: 'gecersiz' }, { advisorName: ' ' },
+  ]) {
+    await assertFails(setDoc(requestDoc('ayse'), clubRequest(bad)));
+  }
+  await assertFails(setDoc(requestDoc('mehmet'), clubRequest()));
+  await assertSucceeds(setDoc(requestDoc('ayse'), clubRequest()));
+  await assertFails(updateDoc(requestDoc('ayse'), approval('yazilim')));
+  await assertFails(updateDoc(requestDoc('yoneticiA'), rejection()));
+  await assertFails(getDoc(requestDoc('mehmet')));
+  await assertFails(getDocs(collection(as('ayse'), 'clubRequests')));
+  assert.equal((await assertSucceeds(
+    getDocs(collection(as('root'), 'clubRequests')))).size, 1);
+  await assertFails(setDoc(doc(as('ayse'), 'clubs/robotik'), newClub()));
+  // Topluluk yazılmadan onay verilemez.
+  await assertFails(updateDoc(requestDoc('root'), approval('robotik')));
+  await assertSucceeds(updateDoc(requestDoc('root'), rejection()));
+  await assertSucceeds(setDoc(requestDoc('ayse'), clubRequest()));
+});
+
+test('approval and revocation change the club in the same batch', async () => {
+  await seedClubs();
+  await seedAdmin();
+  await createOwn();
+  await assertSucceeds(setDoc(requestDoc('ayse'), clubRequest()));
+  const db = as('root');
+  const approve = writeBatch(db);
+  approve.set(doc(db, 'clubs/robotik'), newClub());
+  approve.update(doc(db, 'clubRequests/ayse'), approval('robotik'));
+  await assertSucceeds(approve.commit());
+  await assertSucceeds(updateDoc(doc(as('ayse'), 'clubs/robotik'),
+    { contact: 'yeni@example.org' }));
+  // Sistem yöneticisi yalnız yönetici listesini değiştirebilir.
+  await assertFails(updateDoc(doc(db, 'clubs/robotik'), { name: 'Başka' }));
+  await assertFails(setDoc(requestDoc('ayse'), clubRequest()));
+  await assertFails(updateDoc(requestDoc('root'), rejection()));
+  const revoke = writeBatch(db);
+  revoke.update(doc(db, 'clubs/robotik'), { adminUids: arrayRemove('ayse') });
+  revoke.update(doc(db, 'clubRequests/ayse'), rejection());
+  await assertSucceeds(revoke.commit());
+  await assertFails(updateDoc(doc(as('ayse'), 'clubs/robotik'),
+    { contact: 'a' }));
+});
+
+test('follows and read markers belong only to their owner', async () => {
+  await seedClubs();
+  const follow = doc(as('ayse'), 'users/ayse/follows/yazilim');
+  const data = { clubId: 'yazilim', followedAt: serverTimestamp() };
+  await assertSucceeds(setDoc(follow, data));
+  await assertFails(setDoc(doc(as('ayse'), 'users/ayse/follows/yok'),
+    { ...data, clubId: 'yok' }));
+  await assertFails(getDocs(collection(as('mehmet'), 'users/ayse/follows')));
+  await assertSucceeds(deleteDoc(follow));
+  const seen = doc(as('ayse'), 'users/ayse/meta/notifications');
+  await assertSucceeds(setDoc(seen, { seenAt: serverTimestamp() }));
+  await assertFails(setDoc(seen, { seenAt: hours(5) }));
+  await assertFails(getDoc(doc(as('mehmet'), 'users/ayse/meta/notifications')));
+});
+
+test('notification timestamps must come from the server', async () => {
+  await seedClubs();
+  await createOwn();
+  await seedEvent('e1', { status: 'draft' });
+  const own = eventDoc('yoneticiA');
+  await assertFails(updateDoc(own, { status: 'published', publishedAt: hours(5) }));
+  await assertSucceeds(updateDoc(own, {
+    status: 'published', publishedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(updateDoc(own, {
+    status: 'cancelled', updatedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(setDoc(application('ayse'), membership()));
+  const admin = application('yoneticiA');
+  await assertFails(updateDoc(admin, { status: 'approved', updatedAt: hours(5) }));
+  await assertSucceeds(updateDoc(admin, {
+    status: 'approved', updatedAt: serverTimestamp(),
+  }));
+  await seedEvent('e2');
+  await assertSucceeds(setDoc(taskDoc('yoneticiA'),
+    task({ eventId: 'e2', assignedAt: serverTimestamp() })));
+});
+
+test('guests read only public events and write nothing', async () => {
+  await seedClubs();
+  await seedEvent('yayin');
+  await seedEvent('taslak', { status: 'draft' });
+  const guest = env.unauthenticatedContext().firestore();
+  const open = query(collection(guest, 'events'),
+    where('status', 'in', ['published', 'cancelled', 'completed']));
+  assert.equal((await assertSucceeds(getDocs(open))).size, 1);
+  await assertFails(getDoc(doc(guest, 'events/taslak')));
+  await assertFails(getDocs(collection(guest, 'events')));
+  await assertFails(setDoc(doc(guest, 'events/x'), eventData()));
+  await assertFails(setDoc(doc(guest, 'registrations/yayin_x'), { a: 1 }));
+  for (const path of ['users/ayse', 'memberships/yazilim_ayse', 'tasks/t1']) {
+    await assertFails(getDoc(doc(guest, path)));
+  }
 });

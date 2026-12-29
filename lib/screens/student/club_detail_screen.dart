@@ -5,6 +5,7 @@ import '../../models/club.dart';
 import '../../models/favorites.dart';
 import '../../models/user_profile.dart';
 import '../../services/club_service.dart';
+import '../../services/follow_service.dart';
 import '../../services/membership_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_button.dart';
@@ -13,6 +14,7 @@ import '../../widgets/club_card.dart';
 import '../../widgets/club_load_state.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/event_card.dart';
+import '../../widgets/follow_button.dart';
 import '../../widgets/student_page.dart';
 import 'club_membership_card.dart';
 
@@ -27,6 +29,8 @@ class ClubDetailScreen extends StatefulWidget {
     this.membershipService,
     this.profile,
     this.onManage,
+    this.followService,
+    this.onSignIn,
     super.key,
   });
 
@@ -39,6 +43,8 @@ class ClubDetailScreen extends StatefulWidget {
   final MembershipService? membershipService;
   final UserProfile? profile;
   final ValueChanged<Club>? onManage;
+  final FollowService? followService;
+  final VoidCallback? onSignIn;
 
   @override
   State<ClubDetailScreen> createState() => _ClubDetailScreenState();
@@ -125,6 +131,14 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
             ),
           ),
         ),
+        if (widget.onSignIn case final signIn?) ...[
+          const SizedBox(height: 14),
+          AppButton(label: 'Üye ol veya takip et', onPressed: signIn),
+        ],
+        if (widget.followService case final follows? when profile != null) ...[
+          const SizedBox(height: 14),
+          FollowButton(clubId: club.id, userId: profile.uid, service: follows),
+        ],
         if (service != null && profile != null) ...[
           const SizedBox(height: 14),
           ClubMembershipCard(

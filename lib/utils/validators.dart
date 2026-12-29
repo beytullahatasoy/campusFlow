@@ -76,3 +76,43 @@ String? validateInterests(String? value) {
   }
   return null;
 }
+
+// Zorunlu metin alanı: en az ve en çok karakter sınırı.
+String? validateText(
+  String? value,
+  String label, {
+  int min = 1,
+  int max = 200,
+}) {
+  final text = value?.trim() ?? '';
+  if (text.isEmpty) return '$label alanını doldur.';
+  if (text.length < min) return '$label en az $min karakter olmalı.';
+  if (text.length > max) return '$label en fazla $max karakter olabilir.';
+  return null;
+}
+
+String? validateOptionalText(String? value, String label, {int max = 200}) {
+  final text = value?.trim() ?? '';
+  if (text.length > max) return '$label en fazla $max karakter olabilir.';
+  return null;
+}
+
+String? validateLink(String? value, {bool required = true}) {
+  final text = value?.trim() ?? '';
+  if (text.isEmpty) return required ? 'Bağlantı alanını doldur.' : null;
+  final link = Uri.tryParse(text);
+  if (link == null ||
+      link.scheme != 'https' ||
+      link.host.isEmpty ||
+      text.contains(' ') ||
+      text.length > 300) {
+    return 'https:// ile başlayan geçerli bir bağlantı yaz.';
+  }
+  return null;
+}
+
+String? validateEventRange(DateTime? start, DateTime? end) {
+  if (start == null || end == null) return 'Başlangıç ve bitiş zamanını seç.';
+  if (!end.isAfter(start)) return 'Bitiş, başlangıçtan sonra olmalı.';
+  return null;
+}

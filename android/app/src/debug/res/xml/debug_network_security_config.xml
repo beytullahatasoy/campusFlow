@@ -4,5 +4,8 @@
     <!-- Android Emulator routes this address to the development machine. -->
     <domain-config cleartextTrafficPermitted="true">
         <domain>10.0.2.2</domain>
+        <!-- USB ile bağlı telefonda adb reverse kullanılır. -->
+        <domain>127.0.0.1</domain>
+        <domain>localhost</domain>
     </domain-config>
 </network-security-config>

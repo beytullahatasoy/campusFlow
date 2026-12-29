@@ -21,6 +21,13 @@ Future<void> _pump(WidgetTester tester, FakeAuthService auth) async {
         profileService: FakeProfileService(completeProfile()),
         clubService: FakeClubService(),
         membershipService: FakeMembershipService(),
+        eventService: FakeEventService(),
+        favoriteService: FakeFavoriteService(),
+        taskService: FakeTaskService(),
+        registrationService: FakeRegistrationService(),
+        reportService: FakeReportService(),
+        requestService: FakeClubRequestService(),
+        followService: FakeFollowService(),
         clock: () => DateTime.utc(2027, 3, 11, 12),
       ),
     ),
@@ -56,7 +63,7 @@ void main() {
     await _tap(tester, find.text('Çıkış yap'));
     await _tap(tester, find.text('Evet, çıkış yap'));
     expect(auth.calls, contains('signOut'));
-    expect(find.text('Hesabın yok mu? Kayıt ol'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'Giriş yap'), findsOneWidget);
   });
 
   testWidgets('favorites of one account are not shown to the next one', (

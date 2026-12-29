@@ -49,6 +49,8 @@ class CampusEvent {
     this.outdoor = false,
     this.speaker,
     this.imageUrl,
+    this.publishedAt,
+    this.updatedAt,
   });
 
   // Date fields in these maps are Dart DateTime values. The data adapter
@@ -69,6 +71,8 @@ class CampusEvent {
       imageUrl: map['imageUrl'] as String?,
       status: EventStatus.values.byName(map['status'] as String),
       createdAt: (map['createdAt'] as DateTime).toUtc(),
+      publishedAt: (map['publishedAt'] as DateTime?)?.toUtc(),
+      updatedAt: (map['updatedAt'] as DateTime?)?.toUtc(),
     );
   }
 
@@ -86,6 +90,9 @@ class CampusEvent {
   final String? imageUrl;
   final EventStatus status;
   final DateTime createdAt;
+  // Bildirimler için: yayımlanma ve son değişiklik zamanı.
+  final DateTime? publishedAt;
+  final DateTime? updatedAt;
 
   // Bitiş saati geçen etkinlik, yönetici henüz "tamamlandı" yapmamış olsa bile
   // artık güncel değildir.
@@ -125,5 +132,7 @@ class CampusEvent {
     'imageUrl': imageUrl,
     'status': status.name,
     'createdAt': createdAt.toUtc(),
+    if (publishedAt != null) 'publishedAt': publishedAt!.toUtc(),
+    if (updatedAt != null) 'updatedAt': updatedAt!.toUtc(),
   };
 }

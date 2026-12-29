@@ -36,6 +36,13 @@ Future<void> _start(
         profileService: FakeProfileService(completeProfile()),
         clubService: FakeClubService([club]),
         membershipService: memberships,
+        eventService: FakeEventService(),
+        favoriteService: FakeFavoriteService(),
+        taskService: FakeTaskService(),
+        registrationService: FakeRegistrationService(),
+        reportService: FakeReportService(),
+        requestService: FakeClubRequestService(),
+        followService: FakeFollowService(),
       ),
     ),
   );
@@ -113,6 +120,7 @@ void main() {
       );
       await _start(tester, memberships, managesClub: true);
       await _tap(tester, find.text('Topluluğu yönet'));
+      await _tap(tester, find.text('Üyeler'));
       expect(find.text('Bekleyen başvurular'), findsOneWidget);
       expect(find.text('Öğrenci Aday'), findsOneWidget);
       await _tap(tester, find.text('Onayla'));
@@ -126,6 +134,7 @@ void main() {
         'yeni@example.org',
       );
       await _tap(tester, find.text('Kaydet'));
+      await _tap(tester, find.byType(BackButton));
       await _tap(tester, find.byType(BackButton));
       expect(find.text('yeni@example.org'), findsOneWidget);
     },

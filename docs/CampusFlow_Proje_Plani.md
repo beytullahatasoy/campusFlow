@@ -3,7 +3,7 @@
 **Sürüm:** 1.1
 
 **Ders:** İleri Mobil Programlama — Kütahya Dumlupınar Üniversitesi  
-**Durum:** S0–S2 mevcut uygulama ve S3–S6 geliştirme planı
+**Durum:** S0–S6 uygulandı; S7–S8 bekliyor
 
 ## 1. Amaç ve kapsam
 
@@ -12,7 +12,7 @@ CampusFlow, DPÜ öğrencilerinin kampüs topluluklarını ve etkinlikleri keşf
 ### Kesinleşen kararlar
 
 - İlk sürüm yalnızca DPÜ odaklıdır. Gerçek üniversite bilgi sistemi, EBYS veya SKS sistemleriyle entegrasyon yapılmaz.
-- Öğrenci ve topluluk yöneticisi olmak üzere iki kullanım görünümü vardır. Topluluklar ve yönetici UID atamaları, yetkili ekip tarafından Firebase Console üzerinden önceden tanımlanır. Kullanıcı kendisine yönetici yetkisi veremez.
+- Öğrenci ve topluluk yöneticisi olmak üzere iki kullanım görünümü vardır. Topluluk başkanlığı başvurusunu uygulamadaki sistem yöneticisi onaylar; ilk sistem yöneticisi Firebase Console üzerinden `admins/{uid}` belgesiyle tanımlanır. Kullanıcı kendisine yönetici yetkisi veremez. Üye olmayan öğrenciler etkinliklere katılabilir ve toplulukları takip edebilir. Bildirimler yalnız uygulama içindedir.
 - Yoklama yönetici tarafından manuel olarak alınır. QR kod ve akademik takvim API entegrasyonu isteğe bağlıdır. Temel sürüm tamamlanınca ayrıca değerlendirilir.
 - Flutter/Dart, Firebase Authentication, Cloud Firestore ve Security Rules kullanılır. Derste işlenen setState, callback, Navigator, Future, async/await ve StreamBuilder tercih edilir.
 - Kapsam işlevsel olarak zengin tutulur; açıklanması gereksiz yere zor mimariler, ayrı backend, mesajlaşma ve bildirim altyapısı ilk sürüm kapsamında değildir.
@@ -37,7 +37,7 @@ Yönetici, normal öğrenci özelliklerini de kullanabilir. Yetki genel bir kull
 
 ### FR-01 — Hesap ve profil
 
-E-posta/şifre ile hesap oluşturma, kayıt sonrası e-posta doğrulama, giriş, çıkış, şifre sıfırlama, Google ile giriş (temel akış çalıştıktan sonra doğrulanacak) ve profil düzenleme. Oturum denetimini AuthGate yapar; doğrulanmamış e-posta ile korumalı verilere erişilemez. Profil alanları: ad soyad, bölüm, sınıf, ilgi alanları. Üniversite DPÜ olarak sabittir. Parolalar Firestore'a yazılmaz.
+E-posta/şifre ile hesap oluşturma, kayıt sonrası e-posta doğrulama, giriş, çıkış, şifre sıfırlama, Google ile giriş (temel akış çalıştıktan sonra doğrulanacak) ve profil düzenleme. Oturum denetimini AuthGate yapar; giriş yapmadan etkinlikler ve topluluklar gezilebilir, işlem yapmak için giriş gerekir. Doğrulanmamış e-posta ile korumalı verilere erişilemez. Profil alanları: ad soyad, bölüm, sınıf, ilgi alanları. Üniversite DPÜ olarak sabittir. Parolalar Firestore'a yazılmaz.
 
 Kabul koşulu: kullanıcı geçerli bilgilerle kayıt olur, doğrulama sonrası ana ekrana geçer, profilini günceller ve yeniden giriş yaptığında verileri korunur. Hatalı alanlar açıklayıcı mesajla reddedilir.
 
@@ -89,7 +89,7 @@ Kabul koşulu: etkinlik tamamlanınca rapor formu erişilebilir olur; bir rapor 
 
 | Ekran | İçerik / geçiş |
 |---|---|
-| Giriş / Kayıt / Doğrulama | AuthGate oturuma göre uygun ekranı açar |
+| Giriş / Kayıt / Doğrulama | Uygulama ana sayfayla açılır; misafir Giriş sekmesinden girer, AuthGate oturuma göre ekranı seçer |
 | Ana sayfa | Kampüs etkinlikleri, kategoriler, arama, yaklaşanlar |
 | Topluluklar | Liste → topluluk detayı → üyelik başvurusu |
 | Etkinlikler | Liste → etkinlik detayı → kayıt/favori |
@@ -118,6 +118,12 @@ Dart'ta `UserProfile`, `Club`, `Membership` ve `CampusEvent` modelleri mevcut. S
 | registrations/{eventId_uid} | eventId, clubId, userId, displayName, attendance, createdAt |
 | users/{uid}/favorites/{eventId} | eventId, savedAt |
 | reports/{eventId} | eventId, clubId, purpose, activities, outcomes, evaluation, updatedAt |
+| admins/{uid} | yalnız Console'dan eklenir |
+| clubRequests/{uid} | başvuru bilgileri, danışman, status, rejectReason, createdAt, decidedAt |
+| users/{uid}/follows/{clubId} | clubId, followedAt |
+| users/{uid}/meta/notifications | seenAt |
+
+Bildirim zamanları için events `publishedAt`/`updatedAt`, memberships `updatedAt`, tasks `assignedAt` alanlarını da taşır.
 
 Tekil üyelik ve etkinlik kayıtları deterministik belge kimlikleriyle tutulur. clubId/eventId ve kullanıcı UID'si oluşturulduktan sonra değiştirilemez; referanslar üst kayıtlarla eşleşmelidir. İlişkili kayıtlardaki displayName, yalnız ilgili yöneticinin işini görecek isim bilgisidir; özel profil bilgisi ve e-posta paylaşılmaz. İsim anlık görüntüsünün güncellenmesi ayrı bir geliştirme konusu olabilir. Kayıt iptali başlangıç öncesinde kendi kaydını siler. Manuel yoklama değeri kayıt oluşturulurken unmarked, yönetici tarafından present/absent olur.
 
@@ -129,7 +135,7 @@ Filtreler Firestore sorgularında izin koşullarıyla uyumlu kurulur; örneğin 
 
 - Firebase AuthGate e-posta doğrulama ve oturum durumunu kontrol eder. Korumalı Firestore yollarında request.auth ve doğrulanmış e-posta kontrol edilir.
 - users belgesi yalnız sahibine okunur/yazılır; profil alanları dışındaki yetki alanları istemciden değiştirilemez. adminUids yalnız yetkili Console işlemiyle atanır; topluluk yöneticisi kendi listesini değiştiremez.
-- Topluluklar doğrulanmış kullanıcılarca okunur. Taslak etkinlikleri yalnız ilgili yönetici; yayımlanmış/iptal/tamamlanmış etkinlikleri doğrulanmış öğrenciler okuyabilir.
+- Topluluklar herkesçe okunur. Taslak etkinlikleri yalnız ilgili yönetici okur; yayımlanmış/iptal/tamamlanmış etkinlikler giriş yapmadan da okunur. Yazma işlemleri doğrulanmış kullanıcı ister.
 - Etkinlik oluşturma, güncelleme, yayınlama, iptal ve silme yalnız ilgili topluluk yöneticisine açıktır. Security Rules, alan tiplerini ve izinli durum geçişlerini doğrular. Tarih sırası ve gerekli alanlar formda ve mümkün olan kurallarda denetlenir.
 - Üyelik ve katılım oluşturulurken userId oturum UID'siyle eşleşir; kullanıcı kendi başvurusunun onay durumunu veya kendi yoklama sonucunu değiştiremez. Yönetici yalnız yetkili topluluktaki kayıtların ilgili durum alanlarını değiştirebilir. Üyelik durum geçişleri ve öğrencinin yeniden başvuru istisnası kurallarla doğrulanır.
 - Görev ataması geçerli onaylı üyeyi referans alır. Yönetici yetkili topluluğun görevlerini yönetir; atanan ve üyeliği hâlâ onaylı kullanıcı sadece status alanını değiştirebilir. Başka görevlerin listesi yetkisiz kişiye açılmaz.

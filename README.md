@@ -19,9 +19,9 @@ başlat ve `lib/main.dart` dosyasını Flutter yapılandırmasıyla çalıştır
 komutunu da kullanabilirsin.
 
 Uygulama `campusflow-71202` Firebase projesine bağlanır. Hesaplar Firebase
-Authentication üzerinden çalışır. Profiller, topluluklar ve üyelikler Firestore
-üzerinden okunur. Etkinlikler S3’e kadar örnek veridir. S2’yi yerelde denemek
-için emülatöre topluluk ve yönetici UID’leri ekle. Adımlar
+Authentication üzerinden çalışır. Profiller, topluluklar, üyelikler, etkinlikler
+ve favoriler Firestore üzerinden okunur. Yerelde denemek için emülatöre topluluk
+ve yönetici UID’leri ekle. Adımlar
 [S2 kod anlatımında](docs/S2_Kod_Anlatimi.md) yer alır.
 
 ### Güvenlik kuralları
@@ -90,6 +90,20 @@ düğmesine bas.
    `campusflow-71202` projesinde **Authentication → Users** altında hesabı ve
    **Templates** altında e-posta doğrulama şablonunu kontrol edebilir.
 
+### Fiziksel Android telefonu yerel emülatöre bağlama
+
+Telefon USB ile bağlıyken bilgisayardaki emülatör portlarını telefona yönlendir:
+
+```sh
+adb reverse tcp:9099 tcp:9099
+adb reverse tcp:8080 tcp:8080
+flutter run -d <cihaz-kimliği> --dart-define=USE_FIREBASE_EMULATOR=true --dart-define=FIREBASE_EMULATOR_HOST=127.0.0.1
+```
+
+`adb`, Android SDK'nın `platform-tools` klasöründedir. Kablo çıkarılıp
+takılınca `adb reverse` komutlarını yeniden çalıştır. Bu yol yalnız debug
+derlemesinde çalışır. Android emülatöründe `FIREBASE_EMULATOR_HOST` gerekmez.
+
 ## Testler
 
 ```sh
@@ -106,4 +120,4 @@ Güvenlik kuralı testleri:
 cd firestore_tests && npm test
 ```
 
-[Proje planı](docs/CampusFlow_Proje_Plani.md) · [S1 kod anlatımı](docs/S1_Kod_Anlatimi.md)
+[Proje planı](docs/CampusFlow_Proje_Plani.md) · [S1](docs/S1_Kod_Anlatimi.md) · [S2](docs/S2_Kod_Anlatimi.md) · [S3](docs/S3_Kod_Anlatimi.md) · [S4](docs/S4_Kod_Anlatimi.md) · [S5](docs/S5_Kod_Anlatimi.md) · [S6](docs/S6_Kod_Anlatimi.md) · [Başvuru, takip, bildirim](docs/Basvuru_Takip_Bildirim_Anlatimi.md) · [Misafir gezinme](docs/Misafir_Gezinme_Anlatimi.md)

@@ -74,6 +74,13 @@ service cloud.firestore {
       // delete izni yok.
     }
 
+    // Değişen bir zaman alanı yalnız sunucu saati olabilir.
+    function isServerStamped(field) {
+      return !request.resource.data.diff(resource.data).affectedKeys()
+          .hasAny([field])
+        || request.resource.data[field] == request.time;
+    }
+
     function clubPath(clubId) {
       return /databases/$(database)/documents/clubs/$(clubId);
     }
@@ -83,7 +90,8 @@ service cloud.firestore {
     }
 
     match /clubs/{clubId} {
-      allow get, list: if isVerified();
+      // Misafirler de toplulukları görebilir.
+      allow get, list: if true;
 
       // Topluluk ve yönetici atamaları yetkili Firebase Console işlemleridir.
       allow update: if isClubAdmin(clubId)
@@ -112,7 +120,9 @@ service cloud.firestore {
     function isMemberStatusChange() {
       let before = resource.data;
       let next = request.resource.data.status;
-      return request.resource.data.diff(before).affectedKeys().hasOnly(['status'])
+      let changed = request.resource.data.diff(before).affectedKeys();
+      return changed.hasOnly(['status', 'updatedAt'])
+        && isServerStamped('updatedAt')
         && (
           (isOwner(before.userId)
             && before.status in ['rejected', 'removed'] && next == 'pending')
@@ -129,6 +139,325 @@ service cloud.firestore {
       allow update: if isVerified() && isMemberStatusChange();
     }
 
-    // Etkinlik, yoklama, rapor ve görevler için istemci erişimi kapalıdır.
+    // ---- S3: etkinlikler ve favoriler ----
+
+    function eventPath(eventId) {
+      return /databases/$(database)/documents/events/$(eventId);
+    }
+
+    function isHttpsLink(value) {
+      return value is string && value.size() <= 300
+        && value.matches('https://[^ ]+');
+    }
+
+    // Yazılmak istenen etkinliğin alanları ve türleri geçerli mi?
+    function isValidEvent() {
+      let data = request.resource.data;
+      let fields = ['clubId', 'title', 'description', 'category', 'startsAt',
+                    'endsAt', 'type', 'venue', 'outdoor', 'speaker',
+                    'imageUrl', 'status', 'createdAt'];
+      return data.keys().hasAll(fields)
+        && data.keys().hasOnly(fields.concat(['publishedAt', 'updatedAt']))
+        && isText(data.title, 3, 120)
+        && isText(data.description, 1, 2000)
+        && data.category in ['technology', 'arts', 'sports']
+        && data.startsAt is timestamp && data.endsAt is timestamp
+        && data.endsAt > data.startsAt
+        && ((data.type == 'physical' && isText(data.venue, 1, 300))
+          || (data.type == 'online' && isHttpsLink(data.venue)))
+        && data.outdoor is bool
+        && (data.speaker == null || isText(data.speaker, 1, 120))
+        && (data.imageUrl == null || isHttpsLink(data.imageUrl));
+    }
+
+    // İzinli durum geçişleri: draft → published → completed,
+    // published → cancelled. Arşivlenen etkinlik değiştirilemez.
+    function isEventUpdate() {
+      let before = resource.data;
+      let after = request.resource.data;
+      let changed = after.diff(before).affectedKeys();
+      return after.clubId == before.clubId
+        && after.createdAt == before.createdAt
+        && isServerStamped('publishedAt')
+        && isServerStamped('updatedAt')
+        && (
+          (before.status == 'draft' && after.status == 'draft'
+            && isValidEvent())
+          || (before.status == 'draft' && after.status == 'published'
+            && isValidEvent() && after.endsAt > request.time)
+          || (before.status == 'published' && after.status == 'published'
+            && isValidEvent())
+          || (before.status == 'published'
+            && changed.hasOnly(['status', 'updatedAt'])
+            && (after.status == 'cancelled'
+              || (after.status == 'completed'
+                && before.endsAt <= request.time)))
+        );
+    }
+
+    match /events/{eventId} {
+      // Taslağı yalnızca yetkili yönetici görür.
+      // Yayımlanan kayıtlar herkese açıktır; yazma işlemleri giriş ister.
+      allow get, list: if resource.data.status
+          in ['published', 'cancelled', 'completed']
+        || isClubAdmin(resource.data.clubId);
+      allow create: if isClubAdmin(request.resource.data.clubId)
+        && isValidEvent()
+        && request.resource.data.status == 'draft'
+        && request.resource.data.createdAt == request.time;
+      allow update: if isClubAdmin(resource.data.clubId) && isEventUpdate();
+      allow delete: if isClubAdmin(resource.data.clubId)
+        && resource.data.status == 'draft';
+    }
+
+    match /users/{userId}/favorites/{eventId} {
+      allow get, list, delete: if isOwner(userId);
+      allow create, update: if isOwner(userId)
+        && request.resource.data.keys().hasAll(['eventId', 'savedAt'])
+        && request.resource.data.keys().hasOnly(['eventId', 'savedAt'])
+        && request.resource.data.eventId == eventId
+        && request.resource.data.savedAt == request.time;
+    }
+
+    // ---- S4: hazırlık görevleri ----
+
+    function isApprovedMember(clubId, userId) {
+      let path = /databases/$(database)/documents/memberships/$(clubId + '_' + userId);
+      return exists(path) && get(path).data.status == 'approved';
+    }
+
+    function isValidTask() {
+      let data = request.resource.data;
+      let fields = ['eventId', 'clubId', 'title', 'description', 'assignedTo',
+                    'dueAt', 'status'];
+      return data.keys().hasAll(fields)
+        && data.keys().hasOnly(fields.concat(['assignedAt']))
+        && (!('assignedAt' in data) || data.assignedAt is timestamp)
+        && isText(data.title, 3, 120)
+        && data.description is string && data.description.size() <= 1000
+        && (data.assignedTo == null || data.assignedTo is string)
+        && data.dueAt is timestamp
+        && data.status in ['todo', 'inProgress', 'done'];
+    }
+
+    // Görev, aynı topluluğun arşivlenmemiş bir etkinliğine bağlanır.
+    function isOpenClubEvent(eventId, clubId) {
+      let event = get(eventPath(eventId)).data;
+      return event.clubId == clubId && event.status in ['draft', 'published'];
+    }
+
+    match /tasks/{taskId} {
+      // Atanan üye yalnız üyeliği hâlâ onaylıysa görebilir.
+      allow get, list: if isClubAdmin(resource.data.clubId)
+        || (isOwner(resource.data.assignedTo)
+          && isApprovedMember(resource.data.clubId, request.auth.uid));
+      allow create: if isClubAdmin(request.resource.data.clubId)
+        && isValidTask()
+        && isOpenClubEvent(request.resource.data.eventId,
+          request.resource.data.clubId)
+        && (request.resource.data.assignedTo == null
+          || isApprovedMember(request.resource.data.clubId,
+            request.resource.data.assignedTo));
+      // Yönetici her alanı; atanan üye yalnız durumu değiştirir.
+      allow update: if (isClubAdmin(resource.data.clubId)
+          && isValidTask()
+          && request.resource.data.clubId == resource.data.clubId
+          && request.resource.data.eventId == resource.data.eventId
+          && (request.resource.data.assignedTo == null
+            || request.resource.data.assignedTo == resource.data.assignedTo
+            || isApprovedMember(resource.data.clubId,
+              request.resource.data.assignedTo)))
+        || (isOwner(resource.data.assignedTo)
+          && isApprovedMember(resource.data.clubId, request.auth.uid)
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status'])
+          && request.resource.data.status in ['todo', 'inProgress', 'done']);
+      allow delete: if isClubAdmin(resource.data.clubId);
+    }
+
+    // ---- S5: etkinlik kayıtları ve yoklama ----
+
+    function eventData(eventId) {
+      return get(eventPath(eventId)).data;
+    }
+
+    // Kayıt ve kayıt iptali yalnız yayındaki, başlamamış etkinlikte yapılır.
+    function isBeforeStart(eventId) {
+      let event = eventData(eventId);
+      return event.status == 'published' && event.startsAt > request.time;
+    }
+
+    function isNewRegistration(registrationId) {
+      let data = request.resource.data;
+      let fields = ['eventId', 'clubId', 'userId', 'displayName',
+                    'attendance', 'createdAt'];
+      return data.keys().hasAll(fields) && data.keys().hasOnly(fields)
+        && isOwner(data.userId)
+        && registrationId == data.eventId + '_' + data.userId
+        && data.clubId == eventData(data.eventId).clubId
+        && isBeforeStart(data.eventId)
+        && data.displayName == get(
+          /databases/$(database)/documents/users/$(request.auth.uid)
+        ).data.displayName
+        && data.attendance == 'unmarked'
+        && data.createdAt == request.time;
+    }
+
+    // Yoklama: başlangıçtan etkinlik tamamlanana kadar, yalnız yönetici.
+    function isAttendanceMark() {
+      let event = eventData(resource.data.eventId);
+      return request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['attendance'])
+        && request.resource.data.attendance in ['present', 'absent']
+        && event.status == 'published'
+        && event.startsAt <= request.time;
+    }
+
+    match /registrations/{registrationId} {
+      allow get, list: if isOwner(resource.data.userId)
+        || isClubAdmin(resource.data.clubId);
+      allow create: if isVerified() && isNewRegistration(registrationId);
+      allow delete: if isOwner(resource.data.userId)
+        && isBeforeStart(resource.data.eventId);
+      allow update: if isClubAdmin(resource.data.clubId) && isAttendanceMark();
+    }
+
+    // ---- S6: faaliyet raporu ----
+
+    // Rapor yalnız tamamlanmış etkinlik için, etkinlik başına bir belgedir.
+    function isValidReport(eventId) {
+      let data = request.resource.data;
+      let fields = ['eventId', 'clubId', 'purpose', 'activities', 'outcomes',
+                    'evaluation', 'updatedAt'];
+      return data.keys().hasAll(fields) && data.keys().hasOnly(fields)
+        && data.eventId == eventId
+        && data.clubId == eventData(eventId).clubId
+        && eventData(eventId).status == 'completed'
+        && isText(data.purpose, 1, 2000)
+        && isText(data.activities, 1, 2000)
+        && isText(data.outcomes, 1, 2000)
+        && isText(data.evaluation, 1, 2000)
+        && data.updatedAt == request.time;
+    }
+
+    match /reports/{eventId} {
+      // Rapor henüz yokken de yetki etkinlikten denetlenebilir.
+      allow get: if isClubAdmin(eventData(eventId).clubId);
+      allow create, update: if isClubAdmin(request.resource.data.clubId)
+        && isValidReport(eventId);
+    }
+
+    // ---- Sistem yöneticisi, başkanlık başvurusu ve takip ----
+
+    function isSuperAdmin() {
+      return isVerified() && exists(
+        /databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // admins belgeleri yalnız Firebase Console'dan yazılır.
+    match /admins/{userId} {
+      allow get: if isOwner(userId);
+    }
+
+    match /clubs/{clubId} {
+      // Onaylanan başvuru için yeni topluluk; tek yöneticiyle açılır.
+      allow create: if isSuperAdmin() && isValidNewClub();
+      // Sistem yöneticisi yalnız yönetici listesini değiştirir.
+      allow update: if isSuperAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['adminUids'])
+        && request.resource.data.adminUids is list;
+    }
+
+    function isValidNewClub() {
+      let data = request.resource.data;
+      let fields = ['name', 'description', 'category', 'contact',
+                    'adminUids', 'logoUrl'];
+      return data.keys().hasAll(fields) && data.keys().hasOnly(fields)
+        && isText(data.name, 3, 80)
+        && isText(data.description, 1, 1000)
+        && data.category in ['technology', 'arts', 'sports']
+        && isText(data.contact, 1, 200)
+        && data.adminUids is list && data.adminUids.size() == 1
+        && data.logoUrl == null;
+    }
+
+    function isValidClubRequest(userId) {
+      let data = request.resource.data;
+      let fields = ['userId', 'displayName', 'email', 'clubId', 'clubName',
+                    'category', 'description', 'contact', 'advisorName',
+                    'advisorEmail', 'status', 'rejectReason', 'createdAt'];
+      return data.keys().hasAll(fields) && data.keys().hasOnly(fields)
+        && data.userId == userId
+        && data.email == request.auth.token.email
+        && data.displayName == get(
+          /databases/$(database)/documents/users/$(request.auth.uid)
+        ).data.displayName
+        // Var olan topluluk seçildiyse adı da o topluluğun adı olmalı.
+        && (data.clubId == null
+          || data.clubName == get(clubPath(data.clubId)).data.name)
+        && isText(data.clubName, 3, 80)
+        && data.category in ['technology', 'arts', 'sports']
+        && isText(data.description, 1, 1000)
+        && isText(data.contact, 1, 200)
+        && isText(data.advisorName, 3, 80)
+        && data.advisorEmail is string
+        && data.advisorEmail.matches('[^@ ]+@[^@ ]+[.][^@ ]+')
+        && data.status == 'pending'
+        && data.rejectReason == ''
+        && data.createdAt == request.time;
+    }
+
+    // Karar: onay ve yetki kaldırma, topluluk belgesiyle aynı pakette
+    // yapılmalıdır (getAfter paketten sonraki hâli okur).
+    function isRequestDecision() {
+      let before = resource.data;
+      let after = request.resource.data;
+      let changed = after.diff(before).affectedKeys();
+      return after.decidedAt == request.time
+        && (
+          (before.status == 'pending' && after.status == 'approved'
+            && changed.hasOnly(['status', 'rejectReason', 'clubId', 'decidedAt'])
+            && (before.clubId == null || after.clubId == before.clubId)
+            && getAfter(clubPath(after.clubId)).data.adminUids
+              .hasAny([before.userId]))
+          || (before.status == 'pending' && after.status == 'rejected'
+            && changed.hasOnly(['status', 'rejectReason', 'decidedAt'])
+            && isText(after.rejectReason, 1, 300))
+          || (before.status == 'approved' && after.status == 'rejected'
+            && changed.hasOnly(['status', 'rejectReason', 'decidedAt'])
+            && isText(after.rejectReason, 1, 300)
+            && !getAfter(clubPath(before.clubId)).data.adminUids
+              .hasAny([before.userId]))
+        );
+    }
+
+    match /clubRequests/{userId} {
+      allow get: if isOwner(userId) || isSuperAdmin();
+      allow list: if isSuperAdmin();
+      allow create: if isOwner(userId) && isValidClubRequest(userId);
+      // Reddedilen kişi yeniden başvurabilir; kararı yalnız yönetici verir.
+      allow update: if (isOwner(userId) && resource.data.status == 'rejected'
+          && isValidClubRequest(userId))
+        || (isSuperAdmin() && isRequestDecision());
+    }
+
+    match /users/{userId}/follows/{clubId} {
+      allow get, list, delete: if isOwner(userId);
+      allow create, update: if isOwner(userId)
+        && exists(clubPath(clubId))
+        && request.resource.data.keys().hasAll(['clubId', 'followedAt'])
+        && request.resource.data.keys().hasOnly(['clubId', 'followedAt'])
+        && request.resource.data.clubId == clubId
+        && request.resource.data.followedAt == request.time;
+    }
+
+    match /users/{userId}/meta/{docId} {
+      allow get: if isOwner(userId);
+      allow create, update: if isOwner(userId)
+        && docId == 'notifications'
+        && request.resource.data.keys().hasOnly(['seenAt'])
+        && request.resource.data.seenAt == request.time;
+    }
   }
 }
