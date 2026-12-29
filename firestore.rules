@@ -93,7 +93,7 @@ service cloud.firestore {
       // Misafirler de toplulukları görebilir.
       allow get, list: if true;
 
-      // Topluluk ve yönetici atamaları yetkili Firebase Console işlemleridir.
+      // Topluluk yöneticisi yalnız açıklamayı ve iletişimi düzenler.
       allow update: if isClubAdmin(clubId)
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['description', 'contact'])
@@ -157,7 +157,8 @@ service cloud.firestore {
                     'endsAt', 'type', 'venue', 'outdoor', 'speaker',
                     'imageUrl', 'status', 'createdAt'];
       return data.keys().hasAll(fields)
-        && data.keys().hasOnly(fields.concat(['publishedAt', 'updatedAt']))
+        && data.keys().hasOnly(fields.concat(['publishedAt', 'updatedAt',
+          'draftTaskCount', 'lastTaskId']))
         && isText(data.title, 3, 120)
         && isText(data.description, 1, 2000)
         && data.category in ['technology', 'arts', 'sports']
@@ -177,6 +178,7 @@ service cloud.firestore {
       let after = request.resource.data;
       let changed = after.diff(before).affectedKeys();
       return after.clubId == before.clubId
+        && !changed.hasAny(['draftTaskCount', 'lastTaskId'])
         && after.createdAt == before.createdAt
         && isServerStamped('publishedAt')
         && isServerStamped('updatedAt')
@@ -195,6 +197,21 @@ service cloud.firestore {
         );
     }
 
+    // Sayaç yalnız aynı işlemde tek bir görev eklenir veya silinirse değişir.
+    function changesDraftCount(eventId) {
+      let before = resource.data;
+      let after = request.resource.data;
+      let task = /databases/$(database)/documents/tasks/$(after.lastTaskId);
+      return before.status == 'draft'
+        && after.diff(before).affectedKeys().hasOnly(['draftTaskCount', 'lastTaskId'])
+        && after.lastTaskId is string && after.lastTaskId.matches('[^/]+')
+        && after.draftTaskCount is int && after.draftTaskCount >= 0
+        && ((after.draftTaskCount == before.draftTaskCount + 1
+              && !exists(task) && getAfter(task).data.eventId == eventId)
+          || (after.draftTaskCount == before.draftTaskCount - 1
+              && !existsAfter(task) && get(task).data.eventId == eventId));
+    }
+
     match /events/{eventId} {
       // Taslağı yalnızca yetkili yönetici görür.
       // Yayımlanan kayıtlar herkese açıktır; yazma işlemleri giriş ister.
@@ -204,10 +221,14 @@ service cloud.firestore {
       allow create: if isClubAdmin(request.resource.data.clubId)
         && isValidEvent()
         && request.resource.data.status == 'draft'
+        && request.resource.data.draftTaskCount == 0
+        && !('lastTaskId' in request.resource.data)
         && request.resource.data.createdAt == request.time;
-      allow update: if isClubAdmin(resource.data.clubId) && isEventUpdate();
+      allow update: if isClubAdmin(resource.data.clubId)
+        && (isEventUpdate() || ('lastTaskId' in request.resource.data
+          && changesDraftCount(eventId)));
       allow delete: if isClubAdmin(resource.data.clubId)
-        && resource.data.status == 'draft';
+        && resource.data.status == 'draft' && resource.data.get('draftTaskCount', -1) == 0;
     }
 
     match /users/{userId}/favorites/{eventId} {
@@ -246,6 +267,14 @@ service cloud.firestore {
       return event.clubId == clubId && event.status in ['draft', 'published'];
     }
 
+    function countedIfDraft(eventId, taskId, delta) {
+      let path = eventPath(eventId);
+      let event = get(path).data;
+      return event.status != 'draft'
+        || (getAfter(path).data.lastTaskId == taskId
+          && getAfter(path).data.draftTaskCount == event.draftTaskCount + delta);
+    }
+
     match /tasks/{taskId} {
       // Atanan üye yalnız üyeliği hâlâ onaylıysa görebilir.
       allow get, list: if isClubAdmin(resource.data.clubId)
@@ -255,6 +284,7 @@ service cloud.firestore {
         && isValidTask()
         && isOpenClubEvent(request.resource.data.eventId,
           request.resource.data.clubId)
+        && countedIfDraft(request.resource.data.eventId, taskId, 1)
         && (request.resource.data.assignedTo == null
           || isApprovedMember(request.resource.data.clubId,
             request.resource.data.assignedTo));
@@ -272,7 +302,8 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['status'])
           && request.resource.data.status in ['todo', 'inProgress', 'done']);
-      allow delete: if isClubAdmin(resource.data.clubId);
+      allow delete: if isClubAdmin(resource.data.clubId)
+        && countedIfDraft(resource.data.eventId, taskId, -1);
     }
 
     // ---- S5: etkinlik kayıtları ve yoklama ----

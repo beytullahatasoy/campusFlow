@@ -52,12 +52,36 @@ class TaskService {
             ? FieldValue.serverTimestamp()
             : Timestamp.fromDate(assigned),
     };
-    return task.id.isEmpty ? _tasks.add(data) : _tasks.doc(task.id).set(data);
+    if (task.id.isNotEmpty) return _tasks.doc(task.id).set(data);
+    return _changeTask(_tasks.doc(), data);
   }
 
   // Atanan üye yalnız bu alanı değiştirebilir.
   Future<void> changeStatus(String taskId, TaskStatus status) =>
       _tasks.doc(taskId).update({'status': status.name});
 
-  Future<void> delete(String taskId) => _tasks.doc(taskId).delete();
+  Future<void> delete(String taskId) => _changeTask(_tasks.doc(taskId), null);
+
+  // Taslak yayımlanırsa işlem güncel durumla tekrar denenir.
+  Future<void> _changeTask(
+    DocumentReference<Map<String, dynamic>> ref,
+    Map<String, dynamic>? data,
+  ) => _firestore.runTransaction<void>((tx) async {
+    final task = data ?? (await tx.get(ref)).data();
+    if (task == null) return;
+    final event = _firestore
+        .collection('events')
+        .doc(task['eventId'] as String);
+    if ((await tx.get(event)).data()?['status'] == 'draft') {
+      tx.update(event, {
+        'draftTaskCount': FieldValue.increment(data == null ? -1 : 1),
+        'lastTaskId': ref.id,
+      });
+    }
+    if (data == null) {
+      tx.delete(ref);
+    } else {
+      tx.set(ref, data);
+    }
+  });
 }
