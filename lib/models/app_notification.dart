@@ -127,8 +127,14 @@ List<AppNotification> buildNotifications({
     }
   }
 
+  // Tamamlanan veya iptal edilen etkinliğin görevi artık yapılamaz.
+  final closedEventIds = {
+    for (final event in events)
+      if (event.isClosed) event.id,
+  };
   for (final task in tasks) {
-    if (task.status != TaskStatus.done) {
+    if (task.status != TaskStatus.done &&
+        !closedEventIds.contains(task.eventId)) {
       add(
         NotificationKind.task,
         'Sana görev atandı',
