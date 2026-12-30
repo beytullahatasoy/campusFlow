@@ -30,6 +30,7 @@ durumlardan hesaplandığı için aynı görevi tekrar tamamlamak artırmaz.
 - Yönetici yalnız kendi topluluğunun taslak/yayındaki etkinliğine görev ekler.
 - Atama yalnız `memberships/{clubId_uid}` belgesi `approved` olan kişiye yapılır.
 - Üye yalnız `status` alanını değiştirir; üyeliği sonlanınca okuyamaz.
+- Tamamlanan veya iptal edilen etkinliğin görevleri salt okunurdur. `isOpenClubEvent` ekleme, güncelleme ve silmede etkinliğin durumunu denetler; arayüzde `CampusEvent.isClosed` düğmeleri kaldırır.
 - Taslaktaki görev sayısını `draftTaskCount` tutar. TaskService görevi ve sayacı tek transaction içinde yazar. Kurallar `lastTaskId` ile işaretlenen görevin işlem öncesi ve sonrası varlığını ve etkinliğini kontrol eder. Yalnız sayacı sıfır olan taslak silinebilir. Yayımdan sonra sayaç kullanılmaz.
 
 ## Hocanın sorabileceği sorular
@@ -44,5 +45,6 @@ kalkar; kural da okumayı ve yazmayı reddeder.
 **`diff().affectedKeys().hasOnly(['status'])` ne yapar?** Güncellemede değişen
 alanları bulur; yalnız `status` değiştiyse izin verir.
 
-**Yeni görevde kimlik nereden gelir?** `add()` otomatik kimlik üretir; düzenlemede
-var olan belgeye `set()` yapılır.
+**Yeni görevde kimlik nereden gelir?** Form açılırken `TaskService.newId()` üretir.
+Kaydetme hata verip yeniden denenirse aynı belge yazılır, ikinci görev oluşmaz.
+Düzenlemede var olan belgeye `set()` yapılır.

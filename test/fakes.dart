@@ -212,6 +212,12 @@ class FakeTaskService implements TaskService {
       _watch((task) => task.clubId == clubId && task.assignedTo == uid);
 
   @override
+  String newId() => 'gorev-${_nextId++}';
+
+  @override
+  Future<void> create(EventTask task) => save(task);
+
+  @override
   Future<void> save(EventTask task) async {
     final id = task.id.isEmpty ? 'gorev-${_nextId++}' : task.id;
     final saved = EventTask.fromMap(id, task.toMap());

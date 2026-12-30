@@ -2,12 +2,20 @@ import 'package:flutter/material.dart';
 
 import '../theme/category_style.dart';
 
-// Etkinlik görseli. assets/images/categories/<kategori>.jpg varsa fotoğraf,
-// yoksa kategori renginde bir geçiş ve simge gösterilir.
+// Etkinlik görseli. Yöneticinin verdiği bağlantı varsa o gösterilir; bağlantı
+// yoksa, yüklenirken veya yüklenemezse kategori fotoğrafı kullanılır. O da yoksa
+// kategori renginde bir geçiş ve simge gösterilir.
 class EventArtwork extends StatelessWidget {
-  const EventArtwork(this.category, {this.height = 92, this.width, super.key});
+  const EventArtwork(
+    this.category, {
+    this.imageUrl,
+    this.height = 92,
+    this.width,
+    super.key,
+  });
 
   final String category;
+  final String? imageUrl;
   final double height;
   final double? width;
 
@@ -40,16 +48,31 @@ class EventArtwork extends StatelessWidget {
         ],
       ),
     );
+    final photo = Image.asset(
+      'assets/images/categories/$category.jpg',
+      fit: BoxFit.cover,
+      width: double.infinity,
+      height: height,
+      errorBuilder: (_, _, _) => fallback,
+    );
+    final url = imageUrl;
     return ExcludeSemantics(
       child: SizedBox(
         height: height,
         width: width ?? double.infinity,
         child: ClipRect(
-          child: Image.asset(
-            'assets/images/categories/$category.jpg',
-            fit: BoxFit.cover,
-            errorBuilder: (_, _, _) => fallback,
-          ),
+          child: url == null
+              ? photo
+              : Image.network(
+                  url,
+                  fit: BoxFit.cover,
+                  width: double.infinity,
+                  height: height,
+                  // İlk kare gelene kadar varsayılan görsel durur.
+                  frameBuilder: (_, child, frame, _) =>
+                      frame == null ? photo : child,
+                  errorBuilder: (_, _, _) => photo,
+                ),
         ),
       ),
     );

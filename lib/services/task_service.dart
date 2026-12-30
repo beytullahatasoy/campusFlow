@@ -40,10 +40,17 @@ class TaskService {
         }).toList()..sort((a, b) => a.dueAt.compareTo(b.dueAt)),
       );
 
-  // id boşsa yeni belge oluşturulur, doluysa güncellenir.
-  Future<void> save(EventTask task) {
+  // Yeni görevin kimliği (henüz bir şey yazılmaz).
+  String newId() => _tasks.doc().id;
+
+  Future<void> create(EventTask task) =>
+      _changeTask(_tasks.doc(task.id), _toData(task));
+
+  Future<void> save(EventTask task) => _tasks.doc(task.id).set(_toData(task));
+
+  Map<String, dynamic> _toData(EventTask task) {
     final assigned = task.assignedAt;
-    final data = {
+    return {
       ...task.toMap(),
       'dueAt': Timestamp.fromDate(task.dueAt),
       // Yeni atamada zaman sunucudan alınır.
@@ -52,8 +59,6 @@ class TaskService {
             ? FieldValue.serverTimestamp()
             : Timestamp.fromDate(assigned),
     };
-    if (task.id.isNotEmpty) return _tasks.doc(task.id).set(data);
-    return _changeTask(_tasks.doc(), data);
   }
 
   // Atanan üye yalnız bu alanı değiştirebilir.
@@ -72,7 +77,10 @@ class TaskService {
     final event = _firestore
         .collection('events')
         .doc(task['eventId'] as String);
-    if ((await tx.get(event)).data()?['status'] == 'draft') {
+    final current = (await tx.get(event)).data();
+    // Yanıtı kaybolan ekleme yeniden denendiyse sayaç ikinci kez artmaz.
+    final alreadyAdded = data != null && current?['lastTaskId'] == ref.id;
+    if (current?['status'] == 'draft' && !alreadyAdded) {
       tx.update(event, {
         'draftTaskCount': FieldValue.increment(data == null ? -1 : 1),
         'lastTaskId': ref.id,

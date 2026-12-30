@@ -5,6 +5,7 @@ import '../../services/campus_services.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/campus_format.dart';
 import '../../utils/error_messages.dart';
+import '../../utils/slow_write.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/confirm_action.dart';
@@ -43,7 +44,7 @@ class _ManageEventScreenState extends State<ManageEventScreen> {
     if (_busy) return false;
     setState(() => _busy = true);
     try {
-      await action();
+      await waitForWrite(context, action());
       return true;
     } catch (error) {
       if (mounted) _message(errorMessage(error));
@@ -104,7 +105,8 @@ class _ManageEventScreenState extends State<ManageEventScreen> {
     if (!checked || !mounted) return;
     if (hasTasks) return _message('Önce bu etkinliğin görevlerini sil.');
     final deleted = await _run(() => widget.services.events.delete(event.id));
-    if (deleted) navigator.pop();
+    // Yavaş silmede kullanıcı geri çıkmış olabilir; başka sayfa kapatılmaz.
+    if (deleted && mounted) navigator.pop();
   }
 
   void _open(Widget screen) =>

@@ -4,6 +4,7 @@ import '../../models/club_request.dart';
 import '../../services/club_request_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/error_messages.dart';
+import '../../utils/slow_write.dart';
 import '../../utils/validators.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_card.dart';
@@ -31,7 +32,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
     if (!_busy.add(request.userId)) return;
     setState(() {});
     try {
-      await action();
+      await waitForWrite(context, action());
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)

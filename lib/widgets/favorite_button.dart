@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/favorites.dart';
 import '../theme/app_theme.dart';
 import '../utils/error_messages.dart';
+import '../utils/slow_write.dart';
 
 class FavoriteButton extends StatelessWidget {
   const FavoriteButton({
@@ -25,7 +26,7 @@ class FavoriteButton extends StatelessWidget {
           onPressed: () async {
             final messenger = ScaffoldMessenger.of(context);
             try {
-              await favorites.toggle(eventId);
+              await waitForWrite(context, favorites.toggle(eventId));
             } catch (error) {
               messenger.showSnackBar(
                 SnackBar(content: Text(errorMessage(error))),

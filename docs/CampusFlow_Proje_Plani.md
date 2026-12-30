@@ -1,9 +1,9 @@
 # CampusFlow — Proje Planı ve Yazılım Gereksinimleri
 
-**Sürüm:** 1.2
+**Sürüm:** 1.3
 
 **Ders:** İleri Mobil Programlama — Kütahya Dumlupınar Üniversitesi  
-**Durum:** S0–S6 uygulandı; platform ve teslim kontrolleri [raporda](Teslim.md)
+**Durum:** S0–S6 uygulandı. S7 (gerçek cihaz ve Google girişi) ile S8 (canlı demo ve sunum) sürüyor; sonuçlar [raporda](Teslim.md)
 
 ## 1. Amaç ve kapsam
 
@@ -53,7 +53,7 @@ Kabul koşulu: A öğrencisinin başvurusu yöneticinin ekranında görünür, o
 
 Yönetici; ad, açıklama, kategori, başlangıç/bitiş zamanı, online/fiziksel türü, mekân veya bağlantı, isteğe bağlı konuşmacı ve görsel bilgisi girerek taslak oluşturur. Taslakları düzenler, yayımlar veya siler. Yayımlanan etkinliği güncelleyebilir, iptal edebilir ve etkinlik bittikten sonra tamamlandı işaretleyebilir. Öğrenci taslakları göremez; yayımlanan, iptal edilen ve tamamlanan kayıtların uygun durum etiketleri vardır. İptal edilen etkinliğe yeni kayıt alınmaz.
 
-Durum geçişi: draft → published → completed; published → cancelled. Tamamlanmış/iptal edilmiş etkinlik arşiv olarak kalır. Silme işlemi yalnız taslaklar için sunulur; bağlı hazırlık görevleri varsa yönetici önce siler. Kayıt/rapor bulunan etkinlikler fiziksel olarak silinmez.
+Durum geçişi: draft → published → completed; published → cancelled. Tamamlanmış/iptal edilmiş etkinlik arşiv olarak kalır. Silme işlemi yalnız taslaklar için sunulur; bağlı hazırlık görevleri varsa yönetici önce siler. Kayıt/rapor bulunan etkinlikler fiziksel olarak silinmez. Görsel bağlantısı verilen etkinliğin görseli kart ve detayda gösterilir; bağlantı yoksa veya görsel yüklenemezse kategori fotoğrafı kullanılır. Açık hava bilgisi detayda yer alır.
 
 Kabul koşulu: yönetici bir taslak oluşturur, günceller, yayımlar ve ikinci kullanıcıda canlı görünür; ayrı bir boş taslağı siler. Yetkisiz yazma ve geçersiz tarih reddedilir.
 
@@ -65,7 +65,7 @@ Kabul koşulu: öğrenci teknoloji kategorisini seçtiğinde yalnız eşleşen e
 
 ### FR-05 — Organizasyon görevleri
 
-Yönetici etkinlik hazırlık görevlerini oluşturur, düzenler ve siler. Görev alanları: başlık, açıklama, son tarih, durum, isteğe bağlı onaylı üye UID'si. Atanan üye görevini görür ve sadece kendi görevinin durumunu değiştirir. Yönetici hazırlık ilerlemesini tamamlanan/toplam görevlerden hesaplar. Örnek: afiş, konuşmacı, mekân ve duyuru hazırlığı. Liste sıfır görevde yüzde sıfır gösterir.
+Yönetici etkinlik hazırlık görevlerini oluşturur, düzenler ve siler. Görev alanları: başlık, açıklama, son tarih, durum, isteğe bağlı onaylı üye UID'si. Atanan üye görevini görür ve sadece kendi görevinin durumunu değiştirir. Yönetici hazırlık ilerlemesini tamamlanan/toplam görevlerden hesaplar. Örnek: afiş, konuşmacı, mekân ve duyuru hazırlığı. Liste sıfır görevde yüzde sıfır gösterir. Tamamlanan veya iptal edilen etkinliğin görevleri salt okunurdur; ekleme, düzenleme, durum değişikliği ve silme arayüzde kapalıdır, kurallarda reddedilir.
 
 Kabul koşulu: dört görevden ikisi tamamlanırsa ilerleme %50 olur; bir görevi tekrar tamamlamak sayıyı artırmaz. Üye başka kişinin görevini düzenleyemez. Onaylı üyeliği olmayan kişiye görev ataması kabul edilmez; üyeliği sonlandırılan kişinin görev erişimi kesilir.
 
@@ -81,7 +81,7 @@ Aylık/haftalık tarih seçimi ve seçili güne ait Firestore etkinlikleri göst
 
 ### FR-08 — Faaliyet raporu ve yönetim paneli
 
-Tamamlanan etkinlik için yönetici amaç, yapılan çalışma, elde edilen çıktılar ve değerlendirme alanlarını içeren tek rapor oluşturur; düzenleyebilir. Yönetim panelinde onaylı üye, toplam/yayımlanmış/tamamlanmış etkinlik, kayıt ve gerçekleşen katılım, görev ilerleme sayıları mevcut kayıtlardan hesaplanır. Sıfıra bölme önlenir. Raporlama üniversiteye otomatik gönderim değildir; topluluğun kendi kayıt ve hazırlık aracıdır.
+Tamamlanan etkinlik için yönetici amaç, yapılan çalışma, elde edilen çıktılar ve değerlendirme alanlarını içeren tek rapor oluşturur; düzenleyebilir. Yönetim panelinde onaylı üye, toplam/yayımlanmış/tamamlanmış etkinlik, kayıt ve gerçekleşen katılım, görev ilerleme sayıları mevcut kayıtlardan hesaplanır. Katılım yüzdesi, tamamlanan etkinliklerde "katıldı" işaretli kayıtların o etkinliklerdeki bütün kayıtlara oranıdır; gelecek, süren ve iptal edilen etkinlikler hesaba girmez. Sıfıra bölme önlenir. Raporlama üniversiteye otomatik gönderim değildir; topluluğun kendi kayıt ve hazırlık aracıdır.
 
 Kabul koşulu: etkinlik tamamlanınca rapor formu erişilebilir olur; bir rapor oluşturulup düzenlenebilir, ilerleme ve katılım sayıları gerçek kayıtlarla tutarlıdır.
 
@@ -133,7 +133,7 @@ Taslak silme için doğrulanmış görev sayısı sıfır olmalıdır. Ayrıntı
 
 Tekil üyelik ve etkinlik kayıtları deterministik belge kimlikleriyle tutulur. clubId/eventId ve kullanıcı UID'si oluşturulduktan sonra değiştirilemez; referanslar üst kayıtlarla eşleşmelidir. İlişkili kayıtlardaki displayName, yalnız ilgili yöneticinin işini görecek isim bilgisidir; özel profil bilgisi ve e-posta paylaşılmaz. İsim anlık görüntüsünün güncellenmesi ayrı bir geliştirme konusu olabilir. Kayıt iptali başlangıç öncesinde kendi kaydını siler. Manuel yoklama değeri kayıt oluşturulurken unmarked, yönetici tarafından present/absent olur.
 
-Mevcut kullanıcı belgesinde `email` Auth token’ındaki adresle eşleşir, `university` DPÜ olarak sabittir. `createdAt` oluşturma zamanı, `updatedAt` son profil güncellemesidir. Profil yalnız belge sahibine açıktır. S2’de kullanıcı, topluluk ve üyelik belgeleri Firestore’a bağlıdır. Etkinlik modeli ve ilgili ekranlar örnek veriyi kullanır. S3–S6 yolları aşağıdaki geliştirme aşamalarında bağlanır.
+Mevcut kullanıcı belgesinde `email` Auth token’ındaki adresle eşleşir, `university` DPÜ olarak sabittir. `createdAt` oluşturma zamanı, `updatedAt` son profil güncellemesidir. Profil yalnız belge sahibine açıktır. Tablodaki bütün koleksiyonlar uygulamada Firestore’a bağlıdır. `lib/data/sample_clubs.dart` ve `sample_events.dart` yalnız testlerde kullanılır.
 
 Filtreler Firestore sorgularında izin koşullarıyla uyumlu kurulur; örneğin üyelik ve kayıt sorguları öğrenci için userId, yönetici için yetkili clubId veya eventId ile sınırlandırılır. Gerekli bileşik indeksler gerçek sorgular üzerinden oluşturulur. Üye ve katılım sayıları gibi türetilmiş değerler ilk sürümde kayıt listesinden hesaplanır. İlişkili dokümanlar silindiğinde otomatik silinme varsayılmaz; boş taslak dışındaki etkinlikler iptal/arşiv durumunda saklanır. Taslakta bağlı görev varsa önce silinir.
 
@@ -148,7 +148,7 @@ Filtreler Firestore sorgularında izin koşullarıyla uyumlu kurulur; örneğin 
 - Favoriler yalnız ilgili UID'ye aittir. Rapor yalnız tamamlanmış, yetkili etkinlik için oluşturulur/düzenlenir.
 - Güvenlik, arayüzde menü gizlemekle sağlanmış sayılmaz. İki kullanıcı ve en az iki farklı toplulukla izin/red senaryoları test edilir. Test amacıyla herkese açık yazma kuralı kullanılmaz.
 - UI form doğrulaması: boş zorunlu alan, uygun e-posta, uzunluk sınırı, geçersiz tarih aralığı, online bağlantı veya fiziksel mekân gerekliliği. FormKey ve TextFormField validator kullanılır.
-- Asenkron isteklerde loading, empty, error ve success durumu gösterilir. try/catch/finally, mounted ve controller dispose kullanılır. Ardışık işlem tıklamaları engellenir; hassas bilgiler loglanmaz.
+- Asenkron isteklerde loading, empty, error ve success durumu gösterilir. try/catch/finally, mounted ve controller dispose kullanılır. Ardışık işlem tıklamaları engellenir; hassas bilgiler loglanmaz. Firestore, internet yokken yazmayı sıraya alıp sonradan tamamlayabilir. Bu yüzden yavaş yazma iptal edilmiş sayılmaz: 10 saniye sonra kullanıcı bilgilendirilir, form düğmeleri gerçek sonuç gelene kadar kilitli kalır.
 
 ## 7. Teknik mimari ve ders uyumu
 
@@ -161,7 +161,7 @@ Filtreler Firestore sorgularında izin koşullarıyla uyumlu kurulur; örneğin 
 | Veri ve iş mantığı | models ve services; küçük, açıklanabilir fonksiyonlar |
 | Auth / Firestore | firebase_core, firebase_auth, cloud_firestore; Google için gerekli paket/ayar (uyum kontrolü) |
 
-Proje `lib/models/`, `lib/screens/`, `lib/widgets/`, `lib/services/` ve `lib/utils/` dizinlerini kullanır. Proje kökünde `test/`, `firestore.rules`, `pubspec.yaml`, `README.md` ve `docs/` bulunur. Mevcut `AuthService`, `ProfileService`, `ClubService` ve `MembershipService` korunur. Etkinlik, favori, görev, katılım ve rapor servisleri ilgili aşamada eklenir. Ekranlar Firestore işlemleri için servis metotlarını çağırır.
+Proje `lib/models/`, `lib/screens/`, `lib/widgets/`, `lib/services/` ve `lib/utils/` dizinlerini kullanır. Proje kökünde `test/`, `firestore.rules`, `pubspec.yaml`, `README.md` ve `docs/` bulunur. Mevcut `AuthService`, `ProfileService`, `ClubService` ve `MembershipService` korunur. Etkinlik, favori, görev, katılım, rapor, başvuru ve takip servisleri de aynı yapıdadır. Ekranlar Firestore işlemleri için servis metotlarını çağırır.
 
 Platform hedefi Android ve Chrome ile test edilebilen ortak Flutter projesidir. iOS yapılandırması ekip imkanına göre eklenir. Flutter ve paket sürümleri ekipte kurulum sırasında doğrulanır; uyumlu pubspec.lock paylaşılır. Firebase özel anahtarları, service account JSON ve kullanıcı parolaları Git'e eklenmez; ekip aynı test Firebase projesine yetkili biçimde bağlanır. Normal Firebase istemci yapılandırması, erişim yetkisi yerine geçmez.
 

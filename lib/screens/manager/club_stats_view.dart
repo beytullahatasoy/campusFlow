@@ -56,7 +56,10 @@ class ClubStatsView extends StatelessWidget {
             ('Yayında', '${stats.publishedEvents}'),
             ('Tamamlanan', '${stats.completedEvents}'),
             ('Kayıt', '${stats.registrations}'),
-            ('Katılım', '${stats.attended} (%${stats.attendancePercent})'),
+            (
+              'Tamamlananlarda katılım',
+              '${stats.attended} (%${stats.attendancePercent})',
+            ),
           ])
             SizedBox(
               width: 150,

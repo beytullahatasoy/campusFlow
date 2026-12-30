@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../data/student_data.dart';
+import '../../models/campus_event.dart';
 import '../../models/event_task.dart';
 import '../../models/membership.dart';
 import '../../services/campus_services.dart';
 import '../../utils/error_messages.dart';
+import '../../utils/slow_write.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/live_data.dart';
 import '../../widgets/student_page.dart';
@@ -25,15 +27,20 @@ class MyTasksScreen extends StatelessWidget {
   ) async {
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await services.tasks.changeStatus(task.id, status);
+      await waitForWrite(context, services.tasks.changeStatus(task.id, status));
     } catch (error) {
       messenger.showSnackBar(SnackBar(content: Text(errorMessage(error))));
     }
   }
 
-  String _eventTitle(String eventId) =>
-      data.events.where((event) => event.id == eventId).firstOrNull?.title ??
-      'Yayımlanmamış etkinlik';
+  CampusEvent? _event(EventTask task) =>
+      data.events.where((event) => event.id == task.eventId).firstOrNull;
+
+  String _details(CampusEvent? event) {
+    if (event == null) return 'Yayımlanmamış etkinlik';
+    if (!event.isClosed) return event.title;
+    return '${event.title}\n${event.status.label}: görev değiştirilemez.';
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -79,8 +86,10 @@ class MyTasksScreen extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: 10),
             child: TaskCard(
               task: task,
-              details: _eventTitle(task.eventId),
-              onStatus: (status) => _changeStatus(context, task, status),
+              details: _details(_event(task)),
+              onStatus: _event(task)?.isClosed ?? false
+                  ? null
+                  : (status) => _changeStatus(context, task, status),
             ),
           ),
         const SizedBox(height: 16),

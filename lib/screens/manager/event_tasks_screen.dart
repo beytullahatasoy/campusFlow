@@ -5,6 +5,7 @@ import '../../models/event_task.dart';
 import '../../models/membership.dart';
 import '../../services/campus_services.dart';
 import '../../utils/error_messages.dart';
+import '../../utils/slow_write.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/confirm_action.dart';
 import '../../widgets/empty_state.dart';
@@ -31,7 +32,7 @@ class EventTasksScreen extends StatelessWidget {
   ) async {
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await action();
+      await waitForWrite(context, action());
     } catch (error) {
       messenger.showSnackBar(SnackBar(content: Text(errorMessage(error))));
     }
@@ -42,14 +43,18 @@ class EventTasksScreen extends StatelessWidget {
     List<Membership> members, [
     EventTask? task,
   ]) {
+    // Kimlik form açılırken belirlenir; hata sonrası yeniden kaydetmek aynı
+    // belgeyi yazar, ikinci görev oluşmaz.
+    final taskId = task?.id ?? services.tasks.newId();
     Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => TaskFormScreen(
+          taskId: taskId,
           eventId: event.id,
           clubId: event.clubId,
           members: members,
           task: task,
-          onSave: services.tasks.save,
+          onSave: task == null ? services.tasks.create : services.tasks.save,
         ),
       ),
     );
@@ -80,7 +85,12 @@ class EventTasksScreen extends StatelessWidget {
               .toList();
           return LiveData<List<EventTask>>(
             open: () => services.tasks.watchForEvent(event.clubId, event.id),
-            builder: (context, tasks) => _list(context, members, tasks),
+            // Etkinlik ekran açıkken kapanırsa düğmeler de kalkar.
+            builder: (context, tasks) => LiveData<CampusEvent?>(
+              open: () => services.events.watchEvent(event.id),
+              builder: (context, current) =>
+                  _list(context, current ?? event, members, tasks),
+            ),
           );
         },
       ),
@@ -89,6 +99,7 @@ class EventTasksScreen extends StatelessWidget {
 
   Widget _list(
     BuildContext context,
+    CampusEvent event,
     List<Membership> members,
     List<EventTask> tasks,
   ) {
@@ -103,9 +114,7 @@ class EventTasksScreen extends StatelessWidget {
           : 'Atanan: ${member.displayName}';
     }
 
-    final open =
-        event.status == EventStatus.draft ||
-        event.status == EventStatus.published;
+    final open = !event.isClosed;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -120,7 +129,9 @@ class EventTasksScreen extends StatelessWidget {
               label: 'Görev ekle',
               onPressed: () => _openForm(context, members),
             ),
-          ),
+          )
+        else
+          Text('${event.status.label}: görevler değiştirilemez.'),
         const SizedBox(height: 12),
         if (tasks.isEmpty)
           const EmptyState(
@@ -133,21 +144,25 @@ class EventTasksScreen extends StatelessWidget {
             child: TaskCard(
               task: task,
               details: assignee(task),
-              onStatus: (status) => _run(
-                context,
-                () => services.tasks.changeStatus(task.id, status),
-              ),
+              onStatus: !open
+                  ? null
+                  : (status) => _run(
+                      context,
+                      () => services.tasks.changeStatus(task.id, status),
+                    ),
               actions: [
-                IconButton(
-                  tooltip: 'Görevi düzenle',
-                  icon: const Icon(Icons.edit_outlined),
-                  onPressed: () => _openForm(context, members, task),
-                ),
-                IconButton(
-                  tooltip: 'Görevi sil',
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: () => _delete(context, task),
-                ),
+                if (open) ...[
+                  IconButton(
+                    tooltip: 'Görevi düzenle',
+                    icon: const Icon(Icons.edit_outlined),
+                    onPressed: () => _openForm(context, members, task),
+                  ),
+                  IconButton(
+                    tooltip: 'Görevi sil',
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: () => _delete(context, task),
+                  ),
+                ],
               ],
             ),
           ),

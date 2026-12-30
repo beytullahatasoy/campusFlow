@@ -5,6 +5,7 @@ import '../../theme/app_theme.dart';
 import '../../utils/campus_date.dart';
 import '../../utils/campus_format.dart';
 import '../../utils/error_messages.dart';
+import '../../utils/slow_write.dart';
 import '../../utils/validators.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_text_field.dart';
@@ -134,7 +135,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
       _error = null;
     });
     try {
-      await widget.onSave(event);
+      await waitForWrite(context, widget.onSave(event));
       if (mounted) Navigator.of(context).pop();
     } catch (error) {
       if (mounted) setState(() => _error = errorMessage(error));

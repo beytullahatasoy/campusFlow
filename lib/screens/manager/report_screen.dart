@@ -6,6 +6,7 @@ import '../../services/report_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/campus_format.dart';
 import '../../utils/error_messages.dart';
+import '../../utils/slow_write.dart';
 import '../../utils/validators.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_text_field.dart';
@@ -77,14 +78,17 @@ class _ReportFormState extends State<_ReportForm> {
       _error = null;
     });
     try {
-      await widget.service.save(
-        EventReport(
-          eventId: widget.event.id,
-          clubId: widget.event.clubId,
-          purpose: _purpose.text.trim(),
-          activities: _activities.text.trim(),
-          outcomes: _outcomes.text.trim(),
-          evaluation: _evaluation.text.trim(),
+      await waitForWrite(
+        context,
+        widget.service.save(
+          EventReport(
+            eventId: widget.event.id,
+            clubId: widget.event.clubId,
+            purpose: _purpose.text.trim(),
+            activities: _activities.text.trim(),
+            outcomes: _outcomes.text.trim(),
+            evaluation: _evaluation.text.trim(),
+          ),
         ),
       );
       if (mounted) {

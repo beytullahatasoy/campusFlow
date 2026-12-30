@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/follow_service.dart';
 import '../utils/error_messages.dart';
+import '../utils/slow_write.dart';
 import 'app_button.dart';
 import 'live_data.dart';
 
@@ -32,9 +33,12 @@ class FollowButton extends StatelessWidget {
           onPressed: () async {
             final messenger = ScaffoldMessenger.of(context);
             try {
-              await (following
-                  ? service.unfollow(userId, clubId)
-                  : service.follow(userId, clubId));
+              await waitForWrite(
+                context,
+                (following
+                    ? service.unfollow(userId, clubId)
+                    : service.follow(userId, clubId)),
+              );
             } catch (error) {
               messenger.showSnackBar(
                 SnackBar(content: Text(errorMessage(error))),

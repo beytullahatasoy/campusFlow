@@ -6,6 +6,7 @@ import '../../models/user_profile.dart';
 import '../../services/registration_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/error_messages.dart';
+import '../../utils/slow_write.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/confirm_action.dart';
 import '../../widgets/live_data.dart';
@@ -40,7 +41,7 @@ class _RegistrationCardState extends State<RegistrationCard> {
       _error = null;
     });
     try {
-      await action();
+      await waitForWrite(context, action());
     } catch (error) {
       if (mounted) setState(() => _error = errorMessage(error));
     } finally {

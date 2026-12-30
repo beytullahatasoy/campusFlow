@@ -5,6 +5,7 @@ import '../../models/membership.dart';
 import '../../services/club_service.dart';
 import '../../services/membership_service.dart';
 import '../../utils/error_messages.dart';
+import '../../utils/slow_write.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/club_load_state.dart';
@@ -38,7 +39,10 @@ class _ClubMembersScreenState extends State<ClubMembersScreen> {
     if (_busyUsers.contains(item.userId)) return;
     setState(() => _busyUsers.add(item.userId));
     try {
-      await widget.memberships.changeStatus(item, status);
+      await waitForWrite(
+        context,
+        widget.memberships.changeStatus(item, status),
+      );
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)

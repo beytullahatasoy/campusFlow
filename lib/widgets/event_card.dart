@@ -75,7 +75,12 @@ class EventCard extends StatelessWidget {
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(AppTheme.controlRadius),
-                child: EventArtwork(event.category, width: 72, height: 84),
+                child: EventArtwork(
+                  event.category,
+                  imageUrl: event.imageUrl,
+                  width: 72,
+                  height: 84,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -116,7 +121,11 @@ class EventCard extends StatelessWidget {
         children: [
           Stack(
             children: [
-              EventArtwork(event.category, height: 150),
+              EventArtwork(
+                event.category,
+                imageUrl: event.imageUrl,
+                height: 150,
+              ),
               Positioned(left: 12, top: 12, child: _DateBadge(day)),
             ],
           ),

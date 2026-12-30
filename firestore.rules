@@ -288,8 +288,11 @@ service cloud.firestore {
         && (request.resource.data.assignedTo == null
           || isApprovedMember(request.resource.data.clubId,
             request.resource.data.assignedTo));
-      // Yönetici her alanı; atanan üye yalnız durumu değiştirir.
-      allow update: if (isClubAdmin(resource.data.clubId)
+      // Yönetici her alanı; atanan üye yalnız durumu değiştirir. Tamamlanan
+      // veya iptal edilen etkinliğin görevleri kimse tarafından değiştirilemez.
+      allow update: if isOpenClubEvent(resource.data.eventId,
+          resource.data.clubId)
+        && ((isClubAdmin(resource.data.clubId)
           && isValidTask()
           && request.resource.data.clubId == resource.data.clubId
           && request.resource.data.eventId == resource.data.eventId
@@ -301,8 +304,9 @@ service cloud.firestore {
           && isApprovedMember(resource.data.clubId, request.auth.uid)
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['status'])
-          && request.resource.data.status in ['todo', 'inProgress', 'done']);
+          && request.resource.data.status in ['todo', 'inProgress', 'done']));
       allow delete: if isClubAdmin(resource.data.clubId)
+        && isOpenClubEvent(resource.data.eventId, resource.data.clubId)
         && countedIfDraft(resource.data.eventId, taskId, -1);
     }
 
