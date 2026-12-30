@@ -2,6 +2,8 @@
 
 HSD DPÜ odaklı demo verisinin `campusflow-71202` projesine eklenmesi için hazırlanmıştır. Projeye yönetim erişimi olan ekip üyesi bu dosyayı kendi Codex oturumuna verebilir. Bu belge yazılırken canlı Firebase'e bağlanılmadı. Betik ve veriler yalnız yerel emülatörde denendi.
 
+> **Uygulandı:** İki aşama da 30 Aralık 2026'da canlıya eklendi (25 belge), betik yeniden çalıştırılmamalıdır. Sunum saati T = 31 Aralık 2026 15.00. İki etkinliğin zamanı plandan farklıdır: Huawei ICT Competition Bilgilendirme 31 Aralık 17.30–19.00 (görevlerin son tarihi 17.00), Huawei Cloud Uygulama Atölyesi 11 Ocak 2027 15.00–17.00.
+
 ## 1. Codex için talimat
 
 Bu belgedeki işi sırayla yap. **ONAY** yazan her adımda dur, sonucu göster ve kullanıcının açık onayını bekle.

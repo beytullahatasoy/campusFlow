@@ -11,7 +11,7 @@
 | Auth | Yerel REST üzerinden yeni test hesabı, doğrulama kodunun uygulanması, parola ile tekrar giriş ve doğrulanmış e-posta kontrolü geçti. Gerçek posta teslimi denenmedi. |
 | Chrome | Debug uygulamasında [boş ana sayfa](chrome-misafir.jpg), [takvim](chrome-takvim.jpg), [hesap](chrome-hesap.jpg) ve kayıt formuna geçiş görüldü. Tüm rolleri kapsayan gerçek arayüz turu tamamlanmadı. `flutter test --platform chrome` ilk dosyada, ayrı guest_test.dart çalıştırması da test başlangıcında sonuç vermedi. İkisi de durduruldu. |
 | Web derlemesi | `flutter build web` başarılı. |
-| Android | `flutter build apk --debug` başarılı. Gerçek cihazda çalıştırma, geri tuşu ve Google hesap seçimi doğrulanmadı. |
+| Android | `flutter build apk --debug` ve `--release` başarılı. Gerçek cihazda çalıştırma, geri tuşu ve Google hesap seçimi doğrulanmadı. |
 | Google | auth_service.dart web'de popup, Android'de GoogleSignIn ve Firebase kimlik bilgisi kullanıyor. Android JSON dosyasında tip 1 ve 3 istemciler var. Sahte sağlayıcıyla başarı ve iptal test edildi. Gerçek OAuth oturumu açılmadı. |
 
 Yalnız izole test verisiyle çalışın. Test paketi demo projesinin emülatör verisini temizler. Firestore emülatörü zaten 8080 üzerinde çalışıyorsa ikinci örnek açmadan PowerShell'de çalıştırın.
@@ -50,7 +50,13 @@ Son eksik giderme turu:
 
 ## Canlı Firebase
 
-**Dağıtım yapılmadı.** Aşağıdaki geçiş için açık onay gerekir.
+**30 Aralık 2026'da yalnız Firestore kuralları yayımlandı.** Yayından önce canlıda etkinlik ve taslak yoktu, sayaç uyumsuzluğu çıkmadı. Yayından sonra canlı kuralların depodakiyle aynı olduğu, misafirin toplulukları ve yayımlanan etkinlikleri okuyabildiği, taslağa ve özel koleksiyonlara erişemediği doğrulandı. Öğrenci ve yönetici erişimi canlıda henüz denenmedi.
+
+- Demo verisi eklendi: 5 topluluk, 11 etkinlik, 2 görev, 2 örnek üyelik ve 5 örnek katılım. Ayrıntı ve sunum saatleri [Demo_Veri_Plani.md](Demo_Veri_Plani.md) içindedir.
+- HSD DPÜ topluluğuna bir yönetici atandı. Release APK'yı imzalayan anahtarın SHA-1 değeri Firebase'e eklendi. Android'de Google girişi gerçek cihazda henüz denenmedi.
+- Yalnız Google ile açılan hesaplara şifre sıfırlama e-postası ulaşmadı; bu hesaplar Google ile girmelidir.
+
+Sonraki kural değişikliklerinde aşağıdaki geçiş adımları izlenir ve yayın için açık onay gerekir.
 
 1. `firebase.json`, `lib/firebase_options.dart`, Android paket adı ve `android/app/google-services.json` değerlerinin hedef proje `campusflow-71202` ile eşleştiğini doğrulayın. Canlı derlemede emülatör bayrağını kaldırın.
 2. Authentication bölümünde e-posta/parola ve Google sağlayıcılarını, destek adresini, yetkili web alanlarını, doğrulama bağlantısını ve parola sıfırlama şablonunu kontrol edin. Android debug ve teslim anahtarlarının SHA-1/SHA-256 değerlerini karşılaştırın. Gerekiyorsa JSON'u yenileyip yeniden derleyin.
@@ -73,7 +79,7 @@ Puanlar proje planındaki rubrikten alınmıştır. Bağımsız değerlendirme b
 | Kimlik ve yetki | 10 | main.dart Firebase başlangıcı, services/auth_service.dart async/await, AuthGate ve firestore.rules |
 | Kalıcılık ve CRUD | 10 | services/event_service.dart içinde create, watchEvent, update, delete. services/task_service.dart içinde transaction |
 | Güvenlik ve hata yönetimi | 10 | firestore_tests/rules.test.js izin ve ret örnekleri, test/auth_flow_test.dart tekrar deneme |
-| Sunum | 5 | Dört slayt önerisi sırasıyla ihtiyaç, roller ve ekranlar, veri ve kurallar, demo sonuçları. Sunum dosyası hazırlanmadı. |
+| Sunum | 5 | Beş slayt hazırlandı: kapak, amaç, özellikler ve roller, teknolojiler ve yapı, ekranlar. Dosya depoda değildir. |
 | Koda hâkimiyet | 30 | Her üye aşağıdaki sorulardan üçünü kod üzerinde açıklamalı |
 | REST ek puanı | +10 | Kapsam dışında. Emülatör testi uygulamaya REST özelliği eklemez. |
 
