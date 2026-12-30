@@ -19,9 +19,8 @@ Bu belgedeki işi sırayla yap. **ONAY** yazan her adımda dur, sonucu göster v
 | Bilgi | Ne için | Durum |
 |---|---|---|
 | Sunum tarihi ve saati (T) | Aşama 2'deki bütün etkinlikler | Kullanıcıya sor |
-| HSD Game Jam 2026'nın başlangıç günü ve saati | 1 numaralı etkinlik | Kullanıcıya sor; haberlerde yazmıyor |
 
-Bilgi yoksa tahmin etme. Game Jam günü bilinmiyorsa o etkinlik atlanır, T bilinmiyorsa Aşama 2 bekler.
+Bilgi yoksa tahmin etme. T bilinmiyorsa Aşama 2 bekler.
 
 ## 2. İşlem sırası
 
@@ -32,7 +31,7 @@ Bilgi yoksa tahmin etme. Game Jam günü bilinmiyorsa o etkinlik atlanır, T bil
 | 3 | 6. bölümdeki betiği `--yaz` olmadan çalıştır, mevcut veriyi incele | Hayır |
 | 4 | **ONAY:** yalnız Firestore kurallarını yayımla | Kurallar |
 | 5 | Misafir olarak etkinlik ve toplulukların okunabildiğini doğrula | Hayır |
-| 6 | **ONAY:** Aşama 1 verisini ekle | 9–10 belge |
+| 6 | **ONAY:** Aşama 1 verisini ekle | 10 belge |
 | 7 | **ONAY:** T kesinleşince Aşama 2 verisini ekle | 15 belge |
 | 8 | 7. bölümdeki kontrolleri yap ve sonucu raporla | Hayır |
 
@@ -74,7 +73,7 @@ npx --prefix firestore_tests firebase deploy --only firestore:rules --project ca
 
 | # | Belge kimliği | Etkinlik | Zaman | Konum | Durum | Tür | Aşama |
 |---|---|---|---|---|---|---|---|
-| 1 | `hsd-game-jam-2026` | HSD Game Jam 2026 | Öğrenilecek, 36 saat | Kütahya Tasarım Teknokent | `completed` | [Gerçek](https://www.kutahyaninsesi.com/haber/29418207/kutahyada-36-saatlik-oyun-gelistirme-maratonunda-kazananlar-belli-oldu) | 1 |
+| 1 | `hsd-game-jam-2026` | HSD Game Jam 2026 | 25 Aralık 2026 21.00 – 27 Aralık 12.00** | Kütahya Tasarım Teknokent | `completed` | [Gerçek](https://www.kutahyaninsesi.com/haber/29418207/kutahyada-36-saatlik-oyun-gelistirme-maratonunda-kazananlar-belli-oldu) | 1 |
 | 2 | `kampus-fest-2026` | Kampüs Fest | 3 Kasım 2026 18.00 – 4 Kasım 22.00* | DPÜ Amfitiyatro | `completed` | [Gerçek](https://dpu.edu.tr/index/etkinlik/5537/kampus-fest) | 1 |
 | 3 | `dpu-geekfest-2026` | DPÜ GeekFest | 20 Mayıs 2026 11.00–17.00* | Sosyopark | `completed` | [Gerçek](https://dpu.edu.tr/index/etkinlik/5246/dpu-geekfest) | 1 |
 | 4 | `dagcilik-egitim-kampi-2025` | Yaz Temel Eğitim Kampı | 26 Nisan 2025 09.00* – 27 Nisan 17.00* | Emre Kuruoğlu Tırmanma Duvarı | `completed` | [Gerçek](https://dpu.edu.tr/index/etkinlik/3745/yaz-temel-egitim-kampi) | 1 |
@@ -87,6 +86,8 @@ npx --prefix firestore_tests firebase deploy --only firestore:rules --project ca
 | 11 | `demo-tirmanma-antrenmani` | Tırmanma Duvarı Tanışma Antrenmanı | T + 6 gün, 2 saat | Emre Kuruoğlu Tırmanma Duvarı | `published` | Örnek | 2 |
 
 \* Duyuruda yazmayan, tahminî saat. Bu etkinliklerin açıklamasında belirtilir. Tarihler duyurulardan alınmıştır; etkinliklerin yapıldığı ayrıca doğrulanmamıştır.
+
+\*\* Gün ve saatler HSD DPÜ üyesi ekip arkadaşından alınmıştır: geliştirme 27 Aralık 09.00'da bitmiş (36 saat), sunumlar 12.00'ye kadar sürmüştür. Diğer bilgiler haberdendir.
 
 - 1 ve 6–9 numaralar HSD'ye, 2 Rock Kültür'e, 3 ve 10 Fotoğrafçılık ve Sinema'ya, 4 ve 11 Dağcılık'a, 5 Pazarlar MYO'ya aittir.
 - GeekFest'i Bilim Kurgu ve Fantezi ile İngiliz Dili ve Edebiyatı toplulukları birlikte düzenlemiştir; açıklamada belirtilir.
@@ -148,11 +149,11 @@ node demo-veri.mjs --asama 1
 node demo-veri.mjs --asama 2 --sunum "2027-01-15T14:00:00+03:00"
 
 # ONAY sonrası yazma
-node demo-veri.mjs --asama 1 --gamejam "2026-12-26T10:00:00+03:00" --yaz
+node demo-veri.mjs --asama 1 --yaz
 node demo-veri.mjs --asama 2 --sunum "2027-01-15T14:00:00+03:00" --yaz
 ```
 
-Komutlardaki tarihler yalnız biçim örneğidir, gerçek değerlerle değiştirilmelidir. Aşama 2, Aşama 1'deki topluluklar varken çalışır. Game Jam günü sonradan öğrenilirse 1 numaralı etkinlik `--yalniz-gamejam` ile tek başına eklenir.
+Komutlardaki sunum tarihi yalnız biçim örneğidir, gerçek değerle değiştirilmelidir. Aşama 2, Aşama 1'deki topluluklar varken çalışır.
 
 ### Kod
 
@@ -166,7 +167,6 @@ const arg = (ad) => {
   return i < 0 ? null : process.argv[i + 1];
 };
 const yaz = process.argv.includes('--yaz');
-const yalnizGameJam = process.argv.includes('--yalniz-gamejam');
 const asama = arg('--asama');
 
 function dur(mesaj) {
@@ -187,9 +187,7 @@ function tarih(ad) {
 
 if (!['1', '2'].includes(asama)) dur('--asama 1 veya --asama 2 gerekli.');
 const T = tarih('--sunum');
-const gameJam = tarih('--gamejam');
 if (asama === '2' && !T) dur('Aşama 2 için --sunum gerekli.');
-if (yalnizGameJam && !gameJam) dur('--yalniz-gamejam için --gamejam gerekli.');
 
 const emulator = process.env.FIRESTORE_EMULATOR_HOST;
 initializeApp(
@@ -244,40 +242,32 @@ const etkinlik = (id, clubId, title, description, startsAt, endsAt, venue, statu
   });
 
 if (asama === '1') {
-  if (!yalnizGameJam) {
-    topluluk('hsd-dpu', 'HSD DPÜ (Huawei Student Developers)',
-      'Uzay ve Havacılık Topluluğu bünyesinde yazılım, bulut teknolojileri ve yarışma hazırlığı üzerine çalışan öğrenci topluluğu.');
-    topluluk('rock-kultur', 'Rock Kültür Topluluğu',
-      'Kampüste konser ve müzik etkinlikleri düzenleyen öğrenci topluluğu.');
-    topluluk('fotografcilik-sinema', 'Fotoğrafçılık ve Sinema Topluluğu',
-      'Fotoğraf ve sinemayla ilgilenen öğrencileri bir araya getiren topluluk.');
-    topluluk('dagcilik', 'Dağcılık Topluluğu',
-      'Kampçılık ve tırmanış üzerine eğitim ve doğa etkinlikleri düzenleyen topluluk.');
-    topluluk('pazarlar-aktif', 'Pazarlar MYO Aktif Öğrenci Topluluğu',
-      'Pazarlar Meslek Yüksekokulu öğrencilerinin sosyal ve sportif etkinlik topluluğu.');
+  topluluk('hsd-dpu', 'HSD DPÜ (Huawei Student Developers)',
+    'Uzay ve Havacılık Topluluğu bünyesinde yazılım, bulut teknolojileri ve yarışma hazırlığı üzerine çalışan öğrenci topluluğu.');
+  topluluk('rock-kultur', 'Rock Kültür Topluluğu',
+    'Kampüste konser ve müzik etkinlikleri düzenleyen öğrenci topluluğu.');
+  topluluk('fotografcilik-sinema', 'Fotoğrafçılık ve Sinema Topluluğu',
+    'Fotoğraf ve sinemayla ilgilenen öğrencileri bir araya getiren topluluk.');
+  topluluk('dagcilik', 'Dağcılık Topluluğu',
+    'Kampçılık ve tırmanış üzerine eğitim ve doğa etkinlikleri düzenleyen topluluk.');
+  topluluk('pazarlar-aktif', 'Pazarlar MYO Aktif Öğrenci Topluluğu',
+    'Pazarlar Meslek Yüksekokulu öğrencilerinin sosyal ve sportif etkinlik topluluğu.');
 
-    etkinlik('kampus-fest-2026', 'rock-kultur', 'Kampüs Fest',
-      'Rock Kültür Topluluğu tarafından düzenlenen iki günlük kampüs konseri. Bitiş saati tahminîdir. Kaynak: dpu.edu.tr etkinlik duyurusu.',
-      an('2026-11-03T18:00'), an('2026-11-04T22:00'), 'DPÜ Amfitiyatro', 'completed', true);
-    etkinlik('dpu-geekfest-2026', 'fotografcilik-sinema', 'DPÜ GeekFest',
-      'Bilim Kurgu ve Fantezi, İngiliz Dili ve Edebiyatı ile Fotoğrafçılık ve Sinema topluluklarının ortak festivali. Bitiş saati tahminîdir. Kaynak: dpu.edu.tr etkinlik duyurusu.',
-      an('2026-05-20T11:00'), an('2026-05-20T17:00'), 'Sosyopark', 'completed');
-    etkinlik('dagcilik-egitim-kampi-2025', 'dagcilik', 'Yaz Temel Eğitim Kampı',
-      'Dağcılık Topluluğu tarafından düzenlenen iki günlük temel eğitim kampı. Saatler tahminîdir. Kaynak: dpu.edu.tr etkinlik duyurusu.',
-      an('2025-04-26T09:00'), an('2025-04-27T17:00'), 'Emre Kuruoğlu Tırmanma Duvarı', 'completed', true);
-    etkinlik('pazarlar-doga-yuruyusu-2026', 'pazarlar-aktif', 'Doğa Yürüyüşü',
-      'Pazarlar MYO Aktif Öğrenci Topluluğu tarafından düzenlenen doğa yürüyüşü. Bitiş saati tahminîdir. Kaynak: dpu.edu.tr etkinlik duyurusu.',
-      an('2026-06-05T10:00'), an('2026-06-05T13:00'), 'Pazarlar MYO çevresi', 'completed', true);
-  }
-  if (gameJam) {
-    const bitis = new Date(gameJam.getTime() + 36 * 3600 * 1000);
-    if (bitis > new Date()) dur('Game Jam bitişi gelecekte görünüyor; tarihi kontrol et.');
-    etkinlik('hsd-game-jam-2026', 'hsd-dpu', 'HSD Game Jam 2026',
-      '5 ilden 14 takımın katıldığı 36 saatlik oyun geliştirme maratonu. Kaynak: İhlas Haber Ajansı, 29 Aralık 2026.',
-      gameJam, bitis, 'Kütahya Tasarım Teknokent', 'completed');
-  } else {
-    console.log('NOT: --gamejam verilmedi, HSD Game Jam 2026 atlandı.');
-  }
+  etkinlik('kampus-fest-2026', 'rock-kultur', 'Kampüs Fest',
+    'Rock Kültür Topluluğu tarafından düzenlenen iki günlük kampüs konseri. Bitiş saati tahminîdir. Kaynak: dpu.edu.tr etkinlik duyurusu.',
+    an('2026-11-03T18:00'), an('2026-11-04T22:00'), 'DPÜ Amfitiyatro', 'completed', true);
+  etkinlik('dpu-geekfest-2026', 'fotografcilik-sinema', 'DPÜ GeekFest',
+    'Bilim Kurgu ve Fantezi, İngiliz Dili ve Edebiyatı ile Fotoğrafçılık ve Sinema topluluklarının ortak festivali. Bitiş saati tahminîdir. Kaynak: dpu.edu.tr etkinlik duyurusu.',
+    an('2026-05-20T11:00'), an('2026-05-20T17:00'), 'Sosyopark', 'completed');
+  etkinlik('dagcilik-egitim-kampi-2025', 'dagcilik', 'Yaz Temel Eğitim Kampı',
+    'Dağcılık Topluluğu tarafından düzenlenen iki günlük temel eğitim kampı. Saatler tahminîdir. Kaynak: dpu.edu.tr etkinlik duyurusu.',
+    an('2025-04-26T09:00'), an('2025-04-27T17:00'), 'Emre Kuruoğlu Tırmanma Duvarı', 'completed', true);
+  etkinlik('pazarlar-doga-yuruyusu-2026', 'pazarlar-aktif', 'Doğa Yürüyüşü',
+    'Pazarlar MYO Aktif Öğrenci Topluluğu tarafından düzenlenen doğa yürüyüşü. Bitiş saati tahminîdir. Kaynak: dpu.edu.tr etkinlik duyurusu.',
+    an('2026-06-05T10:00'), an('2026-06-05T13:00'), 'Pazarlar MYO çevresi', 'completed', true);
+  etkinlik('hsd-game-jam-2026', 'hsd-dpu', 'HSD Game Jam 2026',
+    '5 ilden 14 takımın katıldığı 36 saatlik oyun geliştirme maratonu ve proje sunumları. Kaynak: İhlas Haber Ajansı, 29 Aralık 2026.',
+    an('2026-12-25T21:00'), an('2026-12-27T12:00'), 'Kütahya Tasarım Teknokent', 'completed');
 } else {
   const lab = 'Evliya Çelebi Yerleşkesi · Bilgisayar Laboratuvarı';
   etkinlik('demo-ict-competition', 'hsd-dpu', 'Huawei ICT Competition Bilgilendirme',
@@ -395,7 +385,7 @@ if (!yaz) {
 
 | Kontrol | Beklenen |
 |---|---|
-| Aşama 1 çıktısı | `Yazıldı ve okundu: 10/10` (Game Jam atlandıysa 9/9) |
+| Aşama 1 çıktısı | `Yazıldı ve okundu: 10/10` |
 | Aşama 2 çıktısı | `Yazıldı ve okundu: 15/15` |
 | Misafir ana sayfası | Topluluklar ve yaklaşan etkinlikler görünür |
 | Etkinlikler → Geçmiş ve iptal | Aşama 1'in tamamlanan etkinlikleri görünür |
