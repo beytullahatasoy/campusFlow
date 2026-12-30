@@ -22,8 +22,12 @@ void main() {
     expect(empty.attendancePercent, 0);
     expect(empty.taskProgress.ratio, 0);
 
-    Registration row(String uid, Attendance attendance) => Registration(
-      eventId: 'e1',
+    Registration row(
+      String uid,
+      Attendance attendance, [
+      String eventId = 'fotograf-sergisi',
+    ]) => Registration(
+      eventId: eventId,
       clubId: 'yazilim',
       userId: uid,
       displayName: uid,
@@ -51,12 +55,18 @@ void main() {
         row('a', Attendance.present),
         row('b', Attendance.absent),
         row('c', Attendance.unmarked),
+        // Gelecek ve iptal edilen etkinlikler yüzdeye girmez.
+        row('a', Attendance.unmarked, 'flutter-atolyesi'),
+        row('b', Attendance.present, 'flutter-atolyesi'),
+        row('a', Attendance.unmarked, 'acik-hava-antrenmani'),
       ],
       tasks: const [],
     );
     expect(stats.members, 1);
     expect(stats.totalEvents, 6);
     expect(stats.completedEvents, 1);
+    expect(stats.registrations, 6);
+    expect(stats.completedRegistrations, 3);
     expect(stats.attended, 1);
     expect(stats.attendancePercent, 33);
   });

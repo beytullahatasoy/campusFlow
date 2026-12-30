@@ -5,6 +5,7 @@ import '../../models/registration.dart';
 import '../../services/registration_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/error_messages.dart';
+import '../../utils/slow_write.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/live_data.dart';
@@ -34,7 +35,7 @@ class ParticipantsScreen extends StatelessWidget {
   ) async {
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await service.setAttendance(item, attendance);
+      await waitForWrite(context, service.setAttendance(item, attendance));
     } catch (error) {
       messenger.showSnackBar(SnackBar(content: Text(errorMessage(error))));
     }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models/club.dart';
 import '../../services/club_service.dart';
 import '../../utils/error_messages.dart';
+import '../../utils/slow_write.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/app_text_field.dart';
@@ -48,10 +49,13 @@ class _ClubEditScreenState extends State<ClubEditScreen> {
       _error = null;
     });
     try {
-      await widget.service.updateProfile(
-        widget.club.id,
-        description: _description.text,
-        contact: _contact.text,
+      await waitForWrite(
+        context,
+        widget.service.updateProfile(
+          widget.club.id,
+          description: _description.text,
+          contact: _contact.text,
+        ),
       );
       if (mounted) Navigator.of(context).pop();
     } catch (error) {

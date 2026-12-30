@@ -1,16 +1,17 @@
 ﻿# CampusFlow teslim ve savunma notları
 
-30 Aralık 2026 · `feature/melike-development` · temel sürüm `origin/main c57ba57`
+30 Aralık 2026 · temel sürüm `main 6a54d11` ve üzerindeki eksik giderme değişiklikleri
 
 ## Doğrulama
 
 | Kontrol | Sonuç ve sınır |
 |---|---|
-| Flutter | `flutter analyze --no-pub` temiz. `flutter test --no-pub` 67/67. Widget testlerinde sahte servisler kullanılıyor. |
-| Security Rules | 31/31. İlk `npm test` ikinci emülatör başlatılırken hata verdi. Aşağıdaki komutla ve diğer emülatörü kapattıktan sonra standart `npm test` ile 31 test geçti. Atlanan test yok. |
+| Flutter | `flutter analyze --no-pub` temiz. `flutter test --no-pub` 75/75. Widget testlerinde sahte servisler kullanılıyor. |
+| Security Rules | Standart `npm test` ile 33/33. Atlanan test yok. 8080 üzerinde başka emülatör açıkken `npm test` başlamaz; o durumda aşağıdaki komut kullanılır. |
 | Auth | Yerel REST üzerinden yeni test hesabı, doğrulama kodunun uygulanması, parola ile tekrar giriş ve doğrulanmış e-posta kontrolü geçti. Gerçek posta teslimi denenmedi. |
 | Chrome | Debug uygulamasında [boş ana sayfa](chrome-misafir.jpg), [takvim](chrome-takvim.jpg), [hesap](chrome-hesap.jpg) ve kayıt formuna geçiş görüldü. Tüm rolleri kapsayan gerçek arayüz turu tamamlanmadı. `flutter test --platform chrome` ilk dosyada, ayrı guest_test.dart çalıştırması da test başlangıcında sonuç vermedi. İkisi de durduruldu. |
-| Android | Flutter bağlı Android cihazı ve kullanılabilir AVD bulamadı. Derleme, gerçek cihaz, geri tuşu ve Google hesap seçimi doğrulanmadı. |
+| Web derlemesi | `flutter build web` başarılı. |
+| Android | `flutter build apk --debug` başarılı. Gerçek cihazda çalıştırma, geri tuşu ve Google hesap seçimi doğrulanmadı. |
 | Google | auth_service.dart web'de popup, Android'de GoogleSignIn ve Firebase kimlik bilgisi kullanıyor. Android JSON dosyasında tip 1 ve 3 istemciler var. Sahte sağlayıcıyla başarı ve iptal test edildi. Gerçek OAuth oturumu açılmadı. |
 
 Yalnız izole test verisiyle çalışın. Test paketi demo projesinin emülatör verisini temizler. Firestore emülatörü zaten 8080 üzerinde çalışıyorsa ikinci örnek açmadan PowerShell'de çalıştırın.
@@ -24,17 +25,28 @@ node --test rules.test.js
 ### Akışlar ve kanıtlar
 
 - `test/auth_flow_test.dart` geçersiz giriş, yanlış parola, doğrulama bekleme, profil kaydı, düzenleme, yanıt gelmemesi ve tekrar denemeyi sınar. Fiziksel bağlantı kesilip yeniden açılmadı.
+- `test/slow_connection_test.dart` geciken kaydın düğmeyi kilitli tuttuğunu ve tek kayıt oluşturduğunu, başarısız görev formunun aynı kimlikle yeniden denendiğini ve uzayan yüklemede tekrar deneme sunulduğunu sınar.
+- `test/event_image_test.dart` etkinlik görselini, hata durumunda kategori fotoğrafını ve açık hava bilgisini sınar.
 - `test/guest_test.dart` korumalı işlemde giriş istemini ve girişten sonra aynı etkinliğe dönüşü sınar. Misafire topluluklar ve taslak dışı etkinlikler açık. Profil, üyelik, görev ve yazma erişimi kapalı.
 - `firestore_tests/rules.test.js` içinde öğrenci kendi profilini yönetir. Başkasının profilini okuyamaz, üyeliğini onaylayamaz, admins belgesi yazamaz. Başka topluluğun yöneticisi işlem yapamaz. Başkanlık kararları ve yetki kaldırma sistem yöneticisiyle sınanır.
 - Birleşik test öğrenci başvurusu, yönetici onayı, taslak düzenleme, görev atama, inProgress ve done, yayım, favori, takip, kayıt, kayıt iptali, yeniden kayıt ve etkinlik iptalini aynı veri üzerinde yürütür. İptal edilen etkinliğin kaydı korunur.
-- Ayrı kurallar testlerinde başlangıç öncesi yoklama reddedilir. Başlamış ve published etkinlikte yönetici present veya absent işaretler. Tamamlanan etkinliği yalnız ilgili yönetici raporlar. `test/reports_test.dart`, `test/task_flow_test.dart` ve `test/admin_notifications_test.dart` hesaplama ve ekran davranışlarını tamamlar.
+- Ayrı kurallar testlerinde başlangıç öncesi yoklama reddedilir. Başlamış ve published etkinlikte yönetici present veya absent işaretler. Tamamlanan etkinliği yalnız ilgili yönetici raporlar. Tamamlanan veya iptal edilen etkinliğin görevlerini yönetici de atanan üye de değiştiremez veya silemez. `test/reports_test.dart`, `test/task_flow_test.dart` ve `test/admin_notifications_test.dart` hesaplama ve ekran davranışlarını tamamlar.
 - Topluluk belgesinin tamamı herkese açık olduğundan adminUids de okunabilir. Bu listeye gizli bilgi eklemeyin. Listeyi görmek yetki kazandırmaz.
 
 ## Değişen dosyalar
 
+Son eksik giderme turu:
+
+- `lib/widgets/event_artwork.dart`, `event_card.dart` ve `event_detail_screen.dart` etkinlik görselini ve açık hava bilgisini gösterir. Web'de görselin yüklenebilmesi için görsel sunucusunun CORS izni vermesi gerekir; izin yoksa kategori fotoğrafı görünür.
+- `lib/utils/slow_write.dart` geciken yazmayı kullanıcıya bildirir ve gerçek sonucu bekler. `lib/widgets/club_load_state.dart` uzayan yüklemede açıklama ve tekrar deneme sunar.
+- `lib/models/club_stats.dart` katılım yüzdesini yalnız tamamlanan etkinliklerden hesaplar.
+- `firestore.rules`, `event_tasks_screen.dart` ve `my_tasks_screen.dart` kapanan etkinliğin görevlerini kilitler. `task_service.dart` yeni görevi form açılırken belirlenen kimlikle yazar.
+
+Önceki tur:
+
 - `lib/services/event_service.dart` yeni taslağın sayacını başlatır. `lib/services/task_service.dart` görev ekleme ve silme işlemini transaction içinde yapar.
 - `firestore.rules` sayaç ile görev ilişkisinin tutarlılığını denetler. `firestore_tests/rules.test.js` sahte sayaç, aynı pakette birden çok görev, taslakla görevin birlikte silinmesi, eski veri ve birleşik akış kontrollerini içerir.
-- `README.md`, `docs/CampusFlow_Proje_Plani.md` ve `docs/S4_Kod_Anlatimi.md` güncellendi. Bu rapor ve yukarıdaki üç Chrome görüntüsü eklendi.
+- `README.md`, `docs/CampusFlow_Proje_Plani.md` ve `docs/S4_Kod_Anlatimi.md` güncellendi. Bu rapor ve yukarıdaki üç Chrome görüntüsü eklendi. Görüntüler son turdan öncesine aittir.
 
 ## Canlı Firebase
 
@@ -76,6 +88,10 @@ Puanlar proje planındaki rubrikten alınmıştır. Bağımsız değerlendirme b
 **setState ile StreamBuilder nerede ayrılıyor?** Sekme seçimi yerel state ile değişir. Profil belgesinden yeni snapshot geldiğinde StreamBuilder ilgili ekranı yeniden kurar. Callback çocuk ekrandaki seçimi üst bileşene taşır.
 
 **Çift kayıt nasıl engellenir?** Belge kimliği eventId ve UID'den oluşur. İkinci yazma aynı belgeyi hedefler. Öğrencinin yoklama güncelleme hakkı yoktur.
+
+**İnternet yavaşken neden `timeout()` ile hata vermiyoruz?** `timeout()` yalnız beklemeyi bırakır, yazmayı iptal etmez. Firestore yazmayı sıraya alıp sonra gönderir. Hata deyip düğmeyi açsaydık kullanıcı aynı işlemi ikinci kez gönderebilirdi. `waitForWrite` 10 saniye sonra bilgi verir, düğme gerçek sonuca kadar kilitli kalır.
+
+**Görev kaydında yanıt kaybolursa ikinci görev oluşur mu?** Hayır. Kimlik form açılırken belirlenir, yeniden deneme aynı belgeye yazar. `lastTaskId` aynıysa sayaç da ikinci kez artmaz.
 
 **İlerleme ve bildirimler nerede saklanır?** TaskProgress done sayısını toplama böler, görev yoksa sıfır verir. ClubStats mevcut kayıtlardan hesaplanır. NotificationCenter akışları birleştirir, models/app_notification.dart bildirimleri üretir. Okunma zamanı meta/notifications belgesindedir.
 

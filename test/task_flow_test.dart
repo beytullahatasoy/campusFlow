@@ -43,15 +43,16 @@ void main() {
     follows: FakeFollowService(),
   );
 
-  EventTask task(String? assignee) => EventTask(
-    id: '',
-    eventId: 'flutter-atolyesi',
-    clubId: 'yazilim',
-    title: 'Afiş hazırla',
-    description: '',
-    dueAt: DateTime.utc(2027, 3, 12),
-    assignedTo: assignee,
-  );
+  EventTask task(String? assignee, [String eventId = 'flutter-atolyesi']) =>
+      EventTask(
+        id: '',
+        eventId: eventId,
+        clubId: 'yazilim',
+        title: 'Afiş hazırla',
+        description: '',
+        dueAt: DateTime.utc(2027, 3, 12),
+        assignedTo: assignee,
+      );
 
   testWidgets('assignee completes own task and loses it with membership', (
     tester,
@@ -106,4 +107,61 @@ void main() {
     expect(find.text('Başlık alanını doldur.'), findsOneWidget);
     expect(tasks.items, hasLength(1));
   });
+
+  for (final eventId in ['fotograf-sergisi', 'acik-hava-antrenmani']) {
+    testWidgets('tasks of closed event $eventId are read only', (tester) async {
+      final memberships = FakeMembershipService();
+      final tasks = FakeTaskService();
+      await memberships.apply(
+        clubId: 'yazilim',
+        userId: data.profile.uid,
+        displayName: data.profile.displayName,
+      );
+      final record =
+          (await memberships.watchForUser(data.profile.uid).first).single;
+      await memberships.changeStatus(record, MembershipStatus.approved);
+      await tasks.save(task(data.profile.uid, eventId));
+      final event = data.events.firstWhere((e) => e.id == eventId);
+
+      void expectLocked() {
+        expect(find.text('Afiş hazırla'), findsOneWidget);
+        final chips = tester.widgetList<ChoiceChip>(find.byType(ChoiceChip));
+        expect(chips, hasLength(3));
+        expect(chips.every((chip) => chip.onSelected == null), isTrue);
+      }
+
+      await tester.pumpWidget(
+        CampusFlowApp(
+          home: MyTasksScreen(
+            data: data,
+            services: services(memberships, tasks),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expectLocked();
+
+      // Örnek etkinlik başka topluluğun; görev sorgusu onun kimliğini kullanır.
+      await tasks.save(
+        EventTask.fromMap(tasks.items.single.id, {
+          ...tasks.items.single.toMap(),
+          'clubId': event.clubId,
+        }),
+      );
+      await tester.pumpWidget(
+        CampusFlowApp(
+          key: const ValueKey('manager'),
+          home: EventTasksScreen(
+            event: event,
+            services: services(memberships, tasks),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expectLocked();
+      expect(find.text('Görev ekle'), findsNothing);
+      expect(find.byTooltip('Görevi düzenle'), findsNothing);
+      expect(find.byTooltip('Görevi sil'), findsNothing);
+    });
+  }
 }

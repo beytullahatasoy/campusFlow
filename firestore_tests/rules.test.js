@@ -451,6 +451,47 @@ test('an assignee changes only the status and loses access with membership', asy
   await assertSucceeds(updateDoc(taskDoc('yoneticiA'), { status: 'todo' }));
 });
 
+test('tasks of completed or cancelled events are read only for everyone', async () => {
+  await seedClubs();
+  await seedMember('ayse');
+  for (const status of ['completed', 'cancelled']) {
+    await seedEvent('e1');
+    await env.withSecurityRulesDisabled((context) =>
+      setDoc(doc(context.firestore(), 'tasks/t1'), task()));
+    await assertSucceeds(updateDoc(taskDoc('ayse'), { status: 'inProgress' }));
+    await assertSucceeds(updateDoc(taskDoc('yoneticiA'), { title: 'Yeni afiş' }));
+    await seedEvent('e1', { status, startsAt: hours(-3), endsAt: hours(-1) });
+    await assertFails(updateDoc(taskDoc('ayse'), { status: 'done' }));
+    await assertFails(updateDoc(taskDoc('yoneticiA'), { status: 'done' }));
+    await assertFails(setDoc(taskDoc('yoneticiA'), task({ title: 'Değişti' })));
+    await assertFails(deleteDoc(taskDoc('yoneticiA')));
+    await assertFails(setDoc(taskDoc('yoneticiA', 't2'), task()));
+    assert.equal((await assertSucceeds(getDoc(taskDoc('yoneticiA')))).data().status, 'inProgress');
+    await assertSucceeds(getDoc(taskDoc('ayse')));
+  }
+});
+
+test('retrying a task with the same id neither duplicates nor recounts it', async () => {
+  await seedClubs();
+  const db = as('yoneticiA');
+  const event = doc(db, 'events/e1');
+  const ref = doc(db, 'tasks/t1');
+  await setDoc(event, eventData());
+  // TaskService._changeTask ile aynı adımlar.
+  const create = () => runTransaction(db, async (tx) => {
+    const current = (await tx.get(event)).data();
+    if (current.status === 'draft' && current.lastTaskId !== ref.id) {
+      tx.update(event, { draftTaskCount: increment(1), lastTaskId: ref.id });
+    }
+    tx.set(ref, task({ assignedTo: null }));
+  });
+  await assertSucceeds(create());
+  await assertSucceeds(create());
+  assert.equal((await getDoc(event)).data().draftTaskCount, 1);
+  const saved = await getDocs(query(collection(db, 'tasks'), where('clubId', '==', 'yazilim')));
+  assert.equal(saved.size, 1);
+});
+
 // ---- S5: kayıt ve yoklama ----
 
 const registration = (changes = {}) => ({

@@ -18,6 +18,9 @@ taslağı siler. Favoriler `users/{uid}/favorites/{eventId}` altında saklanır.
 5. Kalp düğmesi `Favorites.toggle` çağırır. Servis belgeyi ekler/siler; Firestore
    akışı yeni listeyi yayınlar.
 
+6. `EventArtwork`, etkinliğin görsel bağlantısını `Image.network` ile gösterir.
+   Yüklenirken ve hatada kategori fotoğrafı kalır (`frameBuilder`, `errorBuilder`).
+
 ## Durum geçişleri
 
 `draft → published → completed` ve `published → cancelled`. İptal edilen ve

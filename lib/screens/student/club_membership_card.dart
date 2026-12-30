@@ -4,6 +4,7 @@ import '../../models/membership.dart';
 import '../../models/user_profile.dart';
 import '../../services/membership_service.dart';
 import '../../utils/error_messages.dart';
+import '../../utils/slow_write.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/club_load_state.dart';
@@ -39,13 +40,19 @@ class _ClubMembershipCardState extends State<ClubMembershipCard> {
     });
     try {
       if (existing == null) {
-        await widget.service.apply(
-          clubId: widget.clubId,
-          userId: widget.profile.uid,
-          displayName: widget.profile.displayName,
+        await waitForWrite(
+          context,
+          widget.service.apply(
+            clubId: widget.clubId,
+            userId: widget.profile.uid,
+            displayName: widget.profile.displayName,
+          ),
         );
       } else {
-        await widget.service.changeStatus(existing, MembershipStatus.pending);
+        await waitForWrite(
+          context,
+          widget.service.changeStatus(existing, MembershipStatus.pending),
+        );
       }
     } catch (error) {
       if (mounted) setState(() => _error = errorMessage(error));

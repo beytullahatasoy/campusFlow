@@ -100,11 +100,12 @@ class CampusEvent {
 
   bool isOngoing(DateTime now) => !startsAt.isAfter(now) && !hasEnded(now);
 
+  // İptal edilen veya tamamlanan etkinlik ve görevleri artık değiştirilemez.
+  bool get isClosed =>
+      status == EventStatus.cancelled || status == EventStatus.completed;
+
   // Güncel etkinlik listelerinden çıkıp "Geçmiş ve iptal" bölümüne düşer mi?
-  bool isArchived(DateTime now) =>
-      status == EventStatus.cancelled ||
-      status == EventStatus.completed ||
-      hasEnded(now);
+  bool isArchived(DateTime now) => isClosed || hasEnded(now);
 
   // Kayıt yalnızca yayında ve henüz başlamamış etkinliklere alınır.
   bool acceptsParticipation(DateTime now) =>

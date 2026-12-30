@@ -109,7 +109,11 @@ class _EventDetail extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    EventArtwork(event.category, height: 200),
+                    EventArtwork(
+                      event.category,
+                      imageUrl: event.imageUrl,
+                      height: 200,
+                    ),
                     Padding(
                       padding: const EdgeInsets.all(24),
                       child: Column(
@@ -154,10 +158,14 @@ class _EventDetail extends StatelessWidget {
                                 ? Icons.videocam_outlined
                                 : Icons.place_outlined,
                             title: 'Konum',
-                            label: event.type == EventType.online
-                                ? '${event.type.label} · ${event.venue}'
-                                : '${event.type.label} · ${event.venue}',
+                            label: '${event.type.label} · ${event.venue}',
                           ),
+                          if (event.outdoor)
+                            const _DetailRow(
+                              icon: Icons.park_outlined,
+                              title: 'Ortam',
+                              label: 'Açık havada',
+                            ),
                           if (event.speaker case final speaker?)
                             _DetailRow(
                               icon: Icons.mic_none,

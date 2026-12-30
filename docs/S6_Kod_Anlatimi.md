@@ -16,6 +16,8 @@
 
 `ClubStats` dört listeden (üyelik, etkinlik, kayıt, görev) sayıları hesaplar.
 `ClubStatsView` bu listeleri iç içe `LiveData` (StreamBuilder) ile dinler.
+Katılım yüzdesi yalnız tamamlanan etkinliklerin kayıtlarından bulunur: katıldı /
+bütün kayıtlar. Yoklaması alınmamış kayıt katılmamış sayılır.
 Kayıt yoksa katılım yüzdesi 0, görev yoksa ilerleme 0'dır.
 
 ## Güvenlik kuralları

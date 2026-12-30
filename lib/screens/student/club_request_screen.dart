@@ -7,6 +7,7 @@ import '../../models/user_profile.dart';
 import '../../services/club_request_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/error_messages.dart';
+import '../../utils/slow_write.dart';
 import '../../utils/validators.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_card.dart';
@@ -122,18 +123,21 @@ class _RequestFormState extends State<_RequestForm> {
       _error = null;
     });
     try {
-      await widget.service.submit(
-        ClubRequest(
-          userId: widget.profile.uid,
-          displayName: widget.profile.displayName,
-          email: widget.profile.email,
-          clubId: club?.id,
-          clubName: club?.name ?? _name.text.trim(),
-          category: club?.category ?? _category,
-          description: club?.description ?? _description.text.trim(),
-          contact: club?.contact ?? _contact.text.trim(),
-          advisorName: _advisor.text.trim(),
-          advisorEmail: _advisorEmail.text.trim(),
+      await waitForWrite(
+        context,
+        widget.service.submit(
+          ClubRequest(
+            userId: widget.profile.uid,
+            displayName: widget.profile.displayName,
+            email: widget.profile.email,
+            clubId: club?.id,
+            clubName: club?.name ?? _name.text.trim(),
+            category: club?.category ?? _category,
+            description: club?.description ?? _description.text.trim(),
+            contact: club?.contact ?? _contact.text.trim(),
+            advisorName: _advisor.text.trim(),
+            advisorEmail: _advisorEmail.text.trim(),
+          ),
         ),
       );
     } catch (error) {

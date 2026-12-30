@@ -6,6 +6,7 @@ import '../../theme/app_theme.dart';
 import '../../utils/campus_date.dart';
 import '../../utils/campus_format.dart';
 import '../../utils/error_messages.dart';
+import '../../utils/slow_write.dart';
 import '../../utils/validators.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_text_field.dart';
@@ -14,6 +15,7 @@ import '../../widgets/student_page.dart';
 // Görev oluşturma/düzenleme. Yalnız onaylı üyelere atama yapılabilir.
 class TaskFormScreen extends StatefulWidget {
   const TaskFormScreen({
+    required this.taskId,
     required this.eventId,
     required this.clubId,
     required this.members,
@@ -22,6 +24,7 @@ class TaskFormScreen extends StatefulWidget {
     super.key,
   });
 
+  final String taskId;
   final String eventId;
   final String clubId;
   final List<Membership> members;
@@ -83,20 +86,23 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
       _error = null;
     });
     try {
-      await widget.onSave(
-        EventTask(
-          id: widget.task?.id ?? '',
-          eventId: widget.eventId,
-          clubId: widget.clubId,
-          title: _title.text.trim(),
-          description: _description.text.trim(),
-          dueAt: dueAt,
-          assignedTo: _assignedTo,
-          status: widget.task?.status ?? TaskStatus.todo,
-          // Kişi değişmediyse atama zamanı korunur.
-          assignedAt: _assignedTo == widget.task?.assignedTo
-              ? widget.task?.assignedAt
-              : null,
+      await waitForWrite(
+        context,
+        widget.onSave(
+          EventTask(
+            id: widget.taskId,
+            eventId: widget.eventId,
+            clubId: widget.clubId,
+            title: _title.text.trim(),
+            description: _description.text.trim(),
+            dueAt: dueAt,
+            assignedTo: _assignedTo,
+            status: widget.task?.status ?? TaskStatus.todo,
+            // Kişi değişmediyse atama zamanı korunur.
+            assignedAt: _assignedTo == widget.task?.assignedTo
+                ? widget.task?.assignedAt
+                : null,
+          ),
         ),
       );
       if (mounted) Navigator.of(context).pop();
