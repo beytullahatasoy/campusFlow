@@ -13,7 +13,7 @@ CampusFlow, DPÜ öğrencilerinin kampüs topluluklarını ve etkinlikleri keşf
 
 - İlk sürüm yalnızca DPÜ odaklıdır. Gerçek üniversite bilgi sistemi, EBYS veya SKS sistemleriyle entegrasyon yapılmaz.
 - Misafirler herkese açık içerikleri gezebilir. Doğrulanmış öğrenciler kendi verilerini yönetir. Onaylı üyeler atandıkları görevlerin durumunu değiştirebilir. Topluluk ve sistem yöneticilerinin ayrı panelleri vardır. Topluluk başkanlığı başvurusunu uygulamadaki sistem yöneticisi onaylar; ilk sistem yöneticisi Firebase Console üzerinden `admins/{uid}` belgesiyle tanımlanır. Öğrencinin kendi başvurusunu onaylama yetkisi yoktur. Üye olmayan öğrenciler etkinliklere katılabilir ve toplulukları takip edebilir. Bildirimler yalnız uygulama içindedir.
-- Yoklama yönetici tarafından manuel olarak alınır. QR kod, hava durumu ve akademik takvim API entegrasyonu kapsam dışıdır.
+- Yoklama yönetici tarafından manuel olarak alınır. QR kod ve akademik takvim API entegrasyonu kapsam dışıdır. Açık havadaki etkinliklerin detayında Open-Meteo REST API'sinden günlük hava tahmini gösterilir.
 - Flutter/Dart, Firebase Authentication, Cloud Firestore ve Security Rules kullanılır. Derste işlenen setState, callback, Navigator, Future, async/await ve StreamBuilder tercih edilir.
 - Kapsam işlevsel olarak zengin tutulur; açıklanması gereksiz yere zor mimariler, ayrı backend, mesajlaşma ve push bildirim altyapısı ilk sürüm kapsamında değildir.
 - Uygulama akademik prototiptir; önceden tanımlanan örnek topluluklar ve test hesaplarıyla gösterilir. Resmî topluluk kabulü veya SKS etkinlik onayı sağladığı iddia edilmez.
@@ -217,7 +217,7 @@ Demo: yönetici A etkinlik taslağı oluşturur, hazırlık görevlerini ekler v
 | Proje tanıtım sunumu | 5 | Amaç, özellikler, teknolojiler, ekranlar (3–5 slayt) |
 | Koda hâkimiyet | 30 | Her üye kodu açıklar; üç soru, her biri 10 puan |
 | Normal toplam | 100 | Çalışan özellikler ve canlı değerlendirme |
-| REST API entegrasyonu | +10 | Kapsam dışı, puan talep edilmiyor. |
+| REST API entegrasyonu | +10 | Open-Meteo hava tahmini: `WeatherService`, `Weather.fromJson`, `FutureBuilder` |
 
 Kaynak: Dersin “Proje Değerlendirme Kriterleri” belgesi ve 1–9. hafta sunum/laboratuvarları. Canlı çalışmayan özellik açıklanabilirse kriter puanının yarısı, açıklanamazsa sıfır verilir; kod sorgusunda AI araçları kullanılamaz. Puanlar hedef olup garanti değildir.
 

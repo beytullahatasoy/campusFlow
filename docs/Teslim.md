@@ -6,7 +6,7 @@
 
 | Kontrol | Sonuç ve sınır |
 |---|---|
-| Flutter | `flutter analyze --no-pub` temiz. `flutter test --no-pub` 76/76. Widget testlerinde sahte servisler kullanılıyor. |
+| Flutter | `flutter analyze --no-pub` temiz. `flutter test --no-pub` 79/79. Widget testlerinde sahte servisler kullanılıyor. |
 | Security Rules | Standart `npm test` ile 33/33. Atlanan test yok. 8080 üzerinde başka emülatör açıkken `npm test` başlamaz; o durumda aşağıdaki komut kullanılır. |
 | Auth | Yerel REST üzerinden yeni test hesabı, doğrulama kodunun uygulanması, parola ile tekrar giriş ve doğrulanmış e-posta kontrolü geçti. Gerçek posta teslimi denenmedi. |
 | Chrome | Debug uygulamasında [boş ana sayfa](chrome-misafir.jpg), [takvim](chrome-takvim.jpg), [hesap](chrome-hesap.jpg) ve kayıt formuna geçiş görüldü. Tüm rolleri kapsayan gerçek arayüz turu tamamlanmadı. `flutter test --platform chrome` ilk dosyada, ayrı guest_test.dart çalıştırması da test başlangıcında sonuç vermedi. İkisi de durduruldu. |
@@ -52,7 +52,7 @@ Son eksik giderme turu:
 
 **30 Aralık 2026'da yalnız Firestore kuralları yayımlandı.** Yayından önce canlıda etkinlik ve taslak yoktu, sayaç uyumsuzluğu çıkmadı. Yayından sonra canlı kuralların depodakiyle aynı olduğu, misafirin toplulukları ve yayımlanan etkinlikleri okuyabildiği, taslağa ve özel koleksiyonlara erişemediği doğrulandı. Öğrenci ve yönetici erişimi canlıda henüz denenmedi.
 
-- Demo verisi eklendi: 5 topluluk, 11 etkinlik, 2 görev, 2 örnek üyelik ve 5 örnek katılım. Ayrıntı ve sunum saatleri [Demo_Veri_Plani.md](Demo_Veri_Plani.md) içindedir.
+- Demo verisi eklendi: 5 topluluk, 16 etkinlik, 2 görev, 2 örnek üyelik ve 5 örnek katılım. Ayrıntı ve sunum saatleri [Demo_Veri_Plani.md](Demo_Veri_Plani.md) içindedir.
 - HSD DPÜ topluluğuna bir yönetici atandı. Release APK'yı imzalayan anahtarın SHA-1 değeri Firebase'e eklendi. Android'de Google girişi gerçek cihazda henüz denenmedi.
 - Yalnız Google ile açılan hesaplara şifre sıfırlama e-postası ulaşmadı; bu hesaplar Google ile girmelidir.
 
@@ -81,7 +81,7 @@ Puanlar proje planındaki rubrikten alınmıştır. Bağımsız değerlendirme b
 | Güvenlik ve hata yönetimi | 10 | firestore_tests/rules.test.js izin ve ret örnekleri, test/auth_flow_test.dart tekrar deneme |
 | Sunum | 5 | Beş slayt hazırlandı: kapak, amaç, özellikler ve roller, teknolojiler ve yapı, ekranlar. Dosya depoda değildir. |
 | Koda hâkimiyet | 30 | Her üye aşağıdaki sorulardan üçünü kod üzerinde açıklamalı |
-| REST ek puanı | +10 | Kapsam dışında. Emülatör testi uygulamaya REST özelliği eklemez. |
+| REST ek puanı | +10 | services/weather_service.dart içinde `http.get`, models/weather.dart içinde `fromJson`, event_detail_screen.dart içinde `FutureBuilder`, test/weather_test.dart |
 
 ## Kod savunması
 
@@ -98,6 +98,8 @@ Puanlar proje planındaki rubrikten alınmıştır. Bağımsız değerlendirme b
 **İnternet yavaşken neden `timeout()` ile hata vermiyoruz?** `timeout()` yalnız beklemeyi bırakır, yazmayı iptal etmez. Firestore yazmayı sıraya alıp sonra gönderir. Hata deyip düğmeyi açsaydık kullanıcı aynı işlemi ikinci kez gönderebilirdi. `waitForWrite` 10 saniye sonra bilgi verir, düğme gerçek sonuca kadar kilitli kalır.
 
 **Görev kaydında yanıt kaybolursa ikinci görev oluşur mu?** Hayır. Kimlik form açılırken belirlenir, yeniden deneme aynı belgeye yazar. `lastTaskId` aynıysa sayaç da ikinci kez artmaz.
+
+**Hava tahmini nasıl geliyor?** `WeatherService` Open-Meteo adresine GET isteği atar. Yanıt 200 değilse hata fırlatır, 200 ise `jsonDecode` ile çözülüp `Weather.fromJson` ile nesneye çevrilir. `FutureBuilder` sonucu gösterir. Hata olursa yalnız bu satır gizlenir. İstek yalnız açık havadaki, yayında olan ve iki hafta içinde başlayacak etkinlikte atılır. Firestore verisi REST ile değil Firebase paketiyle okunur.
 
 **İlerleme ve bildirimler nerede saklanır?** TaskProgress done sayısını toplama böler, görev yoksa sıfır verir. ClubStats mevcut kayıtlardan hesaplanır. NotificationCenter akışları birleştirir, models/app_notification.dart bildirimleri üretir. Okunma zamanı meta/notifications belgesindedir.
 

@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import '../../models/campus_event.dart';
 import '../../models/favorites.dart';
 import '../../models/user_profile.dart';
+import '../../models/weather.dart';
 import '../../services/event_service.dart';
 import '../../services/registration_service.dart';
+import '../../services/weather_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_button.dart';
 import '../../utils/campus_date.dart';
@@ -24,6 +26,7 @@ class EventDetailScreen extends StatelessWidget {
     this.profile,
     this.registrationService,
     this.eventService,
+    this.weatherService,
     this.onSignIn,
     super.key,
   });
@@ -38,6 +41,8 @@ class EventDetailScreen extends StatelessWidget {
   final RegistrationService? registrationService;
   // Verilirse etkinlik canlı izlenir: iptal veya saat değişikliği hemen görünür.
   final EventService? eventService;
+  // Testlerde sahte servis verilir; uygulamada boş bırakılır.
+  final WeatherService? weatherService;
 
   @override
   Widget build(BuildContext context) {
@@ -77,6 +82,13 @@ class _EventDetail extends StatelessWidget {
   String get clubName => screen.clubName;
   Favorites get favorites => screen.favorites;
   ValueNotifier<DateTime> get now => screen.now;
+
+  // Tahmin yalnız yaklaşan ve açık havada yapılacak etkinlikte gösterilir.
+  bool get _hasForecast =>
+      event.outdoor &&
+      event.status == EventStatus.published &&
+      event.endsAt.isAfter(now.value) &&
+      event.startsAt.difference(now.value).inDays < WeatherService.maxDaysAhead;
 
   @override
   Widget build(BuildContext context) {
@@ -166,6 +178,11 @@ class _EventDetail extends StatelessWidget {
                               title: 'Ortam',
                               label: 'Açık havada',
                             ),
+                          if (_hasForecast)
+                            _WeatherRow(
+                              day: campusDay(event.startsAt),
+                              service: screen.weatherService,
+                            ),
                           if (event.speaker case final speaker?)
                             _DetailRow(
                               icon: Icons.mic_none,
@@ -230,6 +247,43 @@ class _EventDetail extends StatelessWidget {
       ),
     );
   }
+}
+
+// Hava tahminini bir kez ister. Tahmin alınamazsa satır gösterilmez; etkinlik
+// bilgileri bundan etkilenmez.
+class _WeatherRow extends StatefulWidget {
+  const _WeatherRow({required this.day, this.service});
+
+  final DateTime day;
+  final WeatherService? service;
+
+  @override
+  State<_WeatherRow> createState() => _WeatherRowState();
+}
+
+class _WeatherRowState extends State<_WeatherRow> {
+  late final _service = widget.service ?? WeatherService();
+  late Future<Weather> _weather = _service.fetch(widget.day);
+
+  // Etkinliğin günü değişirse tahmin yeniden istenir.
+  @override
+  void didUpdateWidget(_WeatherRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.day != widget.day) _weather = _service.fetch(widget.day);
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Weather>(
+    future: _weather,
+    builder: (context, snapshot) {
+      if (snapshot.hasError) return const SizedBox.shrink();
+      return _DetailRow(
+        icon: Icons.wb_cloudy_outlined,
+        title: 'Kütahya hava tahmini · Open-Meteo',
+        label: snapshot.data?.summary ?? 'Yükleniyor…',
+      );
+    },
+  );
 }
 
 class _DetailRow extends StatelessWidget {
