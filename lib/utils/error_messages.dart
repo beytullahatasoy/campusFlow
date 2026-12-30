@@ -44,8 +44,9 @@ String errorMessage(Object error) {
         'Tarayıcı giriş penceresini engelledi. Açılır pencerelere izin ver.',
       'operation-not-allowed' ||
       'unauthorized-domain' => 'Bu giriş yöntemi henüz etkin değil.',
+      // Misafir de görebilir; bu yüzden çıkış yapması istenmez.
       'permission-denied' =>
-        'Bu bilgilere erişim izni yok. Çıkış yapıp tekrar giriş yap.',
+        'Bu bilgilere erişim izni yok. Biraz sonra tekrar dene.',
       _ => 'İşlem tamamlanamadı. Tekrar dene.',
     };
   }

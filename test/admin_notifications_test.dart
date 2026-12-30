@@ -2,6 +2,7 @@ import 'package:campus_flow/main.dart';
 import 'package:campus_flow/models/app_notification.dart';
 import 'package:campus_flow/models/campus_event.dart';
 import 'package:campus_flow/models/club_request.dart';
+import 'package:campus_flow/models/event_task.dart';
 import 'package:campus_flow/screens/admin/admin_panel_screen.dart';
 import 'package:campus_flow/screens/auth/auth_gate.dart';
 import 'package:flutter/material.dart';
@@ -81,6 +82,30 @@ void main() {
       registeredEventIds: {'iptal'},
     );
     expect(cancelled.single.title, 'Etkinlik iptal edildi');
+  });
+
+  test('tasks of closed events do not create notifications', () {
+    EventTask task(String eventId) => EventTask(
+      id: eventId,
+      eventId: eventId,
+      clubId: 'yazilim',
+      title: eventId,
+      description: '',
+      dueAt: now,
+      assignedTo: 'u1',
+      assignedAt: now,
+    );
+    final items = buildNotifications(
+      now: now,
+      events: [
+        event('acik'),
+        event('tamam', status: EventStatus.completed),
+        event('iptal', status: EventStatus.cancelled),
+      ],
+      // Taslak, öğrencinin etkinlik listesinde bulunmaz; bildirimi kalır.
+      tasks: [task('acik'), task('tamam'), task('iptal'), task('taslak')],
+    );
+    expect(items.map((item) => item.message), ['acik', 'taslak']);
   });
 
   testWidgets('admin rejects with a reason and approves a new request', (

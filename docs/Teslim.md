@@ -6,7 +6,7 @@
 
 | Kontrol | Sonuç ve sınır |
 |---|---|
-| Flutter | `flutter analyze --no-pub` temiz. `flutter test --no-pub` 75/75. Widget testlerinde sahte servisler kullanılıyor. |
+| Flutter | `flutter analyze --no-pub` temiz. `flutter test --no-pub` 76/76. Widget testlerinde sahte servisler kullanılıyor. |
 | Security Rules | Standart `npm test` ile 33/33. Atlanan test yok. 8080 üzerinde başka emülatör açıkken `npm test` başlamaz; o durumda aşağıdaki komut kullanılır. |
 | Auth | Yerel REST üzerinden yeni test hesabı, doğrulama kodunun uygulanması, parola ile tekrar giriş ve doğrulanmış e-posta kontrolü geçti. Gerçek posta teslimi denenmedi. |
 | Chrome | Debug uygulamasında [boş ana sayfa](chrome-misafir.jpg), [takvim](chrome-takvim.jpg), [hesap](chrome-hesap.jpg) ve kayıt formuna geçiş görüldü. Tüm rolleri kapsayan gerçek arayüz turu tamamlanmadı. `flutter test --platform chrome` ilk dosyada, ayrı guest_test.dart çalıştırması da test başlangıcında sonuç vermedi. İkisi de durduruldu. |
